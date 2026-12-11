@@ -1,0 +1,60 @@
+import { ImageBridgeError } from "./errors.mjs";
+import { detectFormat, formats } from "./formats.mjs";
+export const MAX_BYTES = 5_000_000;
+const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+function safeFileUrl(value) {
+  let u;
+  try { u = new URL(value); } catch { throw new ImageBridgeError("Invalid file URL"); }
+  if (u.protocol !== "https:" || u.username || u.password || u.port)
+    throw new ImageBridgeError("File URL must use HTTPS without credentials or a non-default port");
+  const host = u.hostname.toLowerCase().replace(/\.+$/, "");
+  if (host === "localhost" || host.endsWith(".localhost") ||
+      host === "local" || host === "internal" || host === "home.arpa" || host.endsWith(".home.arpa") ||
+      host.endsWith(".local") || host.endsWith(".internal") ||
+      host.startsWith("[") || /^\d+\.\d+\.\d+\.\d+$/.test(host))
+    throw new ImageBridgeError("Local or internal file addresses are not allowed");
+  return u;
+}
+export async function readLimitedBytes(res, maxBytes = MAX_BYTES) {
+  const length = res.headers.get("content-length");
+  if (length !== null && Number(length) > maxBytes) throw new ImageBridgeError("File exceeds the size limit");
+  if (!res.body) throw new ImageBridgeError("File body is empty");
+  const parts = []; let size = 0;
+  const reader = res.body.getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) throw new ImageBridgeError("File exceeds the size limit");
+      parts.push(value);
+    }
+  } finally { await reader.cancel().catch(() => {}); }
+  const data = new Uint8Array(size); let offset = 0;
+  for (const part of parts) { data.set(part, offset); offset += part.byteLength; }
+  return data;
+}
+
+export async function readImage(value, { fetchImpl = fetch, maxBytes = MAX_BYTES } = {}) {
+  if (typeof value !== "string" || !value.trim()) throw new ImageBridgeError("Missing image URL");
+  const url = safeFileUrl(value);
+  let res;
+  try {
+    res = await fetchImpl(url.toString(), { redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  } catch {
+    throw new ImageBridgeError("Image download failed");
+  }
+  if (res.status >= 300 && res.status < 400) throw new ImageBridgeError(`File download redirect refused: HTTP ${res.status}`);
+  if (!res.ok) throw new ImageBridgeError(`File download failed: HTTP ${res.status}`);
+  const data = await readLimitedBytes(res, maxBytes);
+  const size = data.length;
+  const format = detectFormat(data);
+  if (!format) throw new ImageBridgeError("Unsupported image format");
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  return { bytes: data, size_bytes: size, format, mime_type: formats[format], sha256: hex(new Uint8Array(hash)), signature_valid: true };
+}
+
+export async function inspectImage(url, options) {
+  const { bytes, ...result } = await readImage(url, options);
+  return result;
+}

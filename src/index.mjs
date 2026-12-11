@@ -1,0 +1,177 @@
+import { ImageBridgeError, publicErrorMessage } from "./errors.mjs";
+import { McpServer } from "@modelcontextprotocol/server";
+import * as z from "zod/v4";
+import pkg from "../package.json" with { type: "json" };
+import { uploadGithubImage } from "./upload.mjs";
+import { downloadGithubImage, imageToMcpContent, imageMetadata } from "./download.mjs";
+import { transformGithubImage, conversionFormats, MAX_CONVERSION_INPUT_BYTES } from "./convert.mjs";
+import { formats } from "./formats.mjs";
+import { MAX_BYTES } from "./inspect.mjs";
+const supportedFormats = Object.keys(formats).map(format => format.toUpperCase()).join(", ");
+const transferLimit = MAX_BYTES / 1_000_000;
+const fileSpec = z.strictObject({
+  download_url: z.string(),
+  file_id: z.string(),
+  mime_type: z.string().optional(),
+  file_name: z.string().optional()
+});
+const destinationSchema = {
+  repo: z.string().describe("Destination repository (owner/name)"),
+  path: z.string().describe("New relative image path"),
+  branch: z.string().describe("Existing destination working branch; main is not selected automatically")
+};
+const saveResultFields = {
+  repo: z.string(), branch: z.string(), path: z.string(),
+  commit_sha: z.string().nullable(), blob_sha: z.string().nullable(),
+  size_bytes: z.number(), sha256: z.string(), format: z.string()
+};
+const saveResultSchema = z.object({ ...saveResultFields, original_bytes: z.number().optional(), converted_bytes: z.number().optional(), reduction_ratio: z.number().optional() });
+const downloadResultSchema = z.object({
+  repo: z.string(), path: z.string(), ref: z.string().nullable(),
+  format: z.string(), size_bytes: z.number(), sha256: z.string()
+});
+const transformResultSchema = z.object({
+  ...saveResultFields, source_path: z.string(), original_bytes: z.number(),
+  converted_bytes: z.number(), reduction_ratio: z.number()
+});
+const resultContent = result => ({
+  structuredContent: result,
+  content: [{ type: "text", text: JSON.stringify(result) }]
+});
+const errorContent = error => ({
+  isError: true,
+  content: [{ type: "text", text: publicErrorMessage(error) }]
+});
+export const conversionSchema = z.strictObject({
+  format: z.enum(conversionFormats),
+  quality: z.number().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  fit: z.enum(["scale-down", "contain", "cover", "crop", "pad", "squeeze"]).optional(),
+  anim: z.boolean().optional(),
+  gravity: z.union([
+    z.enum(["face", "left", "right", "top", "bottom", "center", "auto", "entropy"]),
+    z.strictObject({
+      x: z.number().optional(),
+      y: z.number().optional(),
+      mode: z.enum(["remainder", "box-center"]).optional()
+    })
+  ]).optional().describe("Crop position or point of interest"),
+  background: z.string().optional().describe("CSS color for transparent areas and padding"),
+  segment: z.literal("foreground").optional().describe("Remove the background using AI and retain the subject"),
+  trim: z.union([z.literal("border"), z.strictObject({
+    top: z.number().optional(),
+    right: z.number().optional(),
+    bottom: z.number().optional(),
+    left: z.number().optional(),
+    width: z.number().optional(),
+    height: z.number().optional(),
+    border: z.union([z.boolean(), z.strictObject({
+      color: z.string().optional(),
+      tolerance: z.number().optional(),
+      keep: z.number().optional()
+    })]).optional()
+  })]).optional().describe("Trim edges: use border for automatic detection or numeric values for each edge"),
+  rotate: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
+  flip: z.enum(["h", "v", "hv"]).optional(),
+  brightness: z.number().optional(),
+  contrast: z.number().optional(),
+  saturation: z.number().optional(),
+  gamma: z.number().optional(),
+  sharpen: z.number().optional(),
+  blur: z.number().optional(),
+  border: z.strictObject({
+    color: z.string().optional(),
+    width: z.number().optional(),
+    top: z.number().optional(),
+    right: z.number().optional(),
+    bottom: z.number().optional(),
+    left: z.number().optional()
+  }).optional()
+});
+
+export const transformSchema = z.strictObject({
+  repo: z.string().describe("Target repository (owner/name)"),
+  path: z.string().describe("Source image path"),
+  ref: z.string().describe("Existing target branch"),
+  output_path: z.string().describe("New path for the converted image"),
+  ...conversionSchema.shape
+});
+
+export function makeServer(env) {
+  const server = new McpServer({ name: pkg.name, version: pkg.version });
+  // 書き込みにはGitHub PATの設定とOAuthの書き込み権限が必要。
+  if (env.GITHUB_TOKEN && env.MCP_CAN_WRITE === true) {
+    const upload = async input => {
+      try {
+        return resultContent(await uploadGithubImage(input, env));
+      } catch (error) {
+        return errorContent(error);
+      }
+    };
+    const conversionInput = env.IMAGES ? { transform: conversionSchema.optional().describe("Optional conversion before saving. Only the final image is committed; input limit 20 MB, output limit 5 MB.") } : {};
+    const description = `Add an image (${supportedFormats}) to an existing branch in an allowed GitHub repository. Maximum ${transferLimit} MB without conversion. Never overwrite existing files.${env.IMAGES ? " Optionally transform before saving to avoid intermediate commits." : ""}`;
+    const annotations = { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: false };
+    server.registerTool("upload_github_image", {
+      title: "Upload an image to GitHub",
+      description: `${description} Use a client-provided file attachment via openai/fileParams.`,
+      inputSchema: z.strictObject({ file: fileSpec, ...destinationSchema, ...conversionInput }),
+      outputSchema: saveResultSchema,
+      annotations,
+      _meta: { "openai/fileParams": ["file"] }
+    }, async ({ file, ...destination }) => {
+      if (!file.file_id.trim()) return errorContent(new ImageBridgeError("Missing file_id"));
+      return upload({ ...destination, url: file.download_url });
+    });
+    server.registerTool("import_github_image", {
+      title: "Import an image from a URL to GitHub",
+      description: `${description} Use a trusted, directly accessible HTTPS image URL, without redirects or additional authentication headers. Do not invent URLs or expose signed URLs in chat.`,
+      inputSchema: z.strictObject({
+        url: z.string().describe("Trusted direct HTTPS image URL"),
+        ...destinationSchema, ...conversionInput
+      }),
+      outputSchema: saveResultSchema,
+      annotations
+    }, upload);
+  }
+  if (env.GITHUB_TOKEN) {
+    server.registerTool("download_github_image", {
+      title: "Download a GitHub image",
+      description: `Retrieve an image from an allowed GitHub repository. Set metadata_only=true to verify size, format and SHA-256 without returning image content. Supported formats: ${supportedFormats}. Maximum ${transferLimit} MB.`,
+      inputSchema: z.strictObject({
+        repo: z.string().describe("Source repository (owner/name)"),
+        path: z.string().describe("Image path within the repository"),
+        ref: z.string().optional().describe("Branch, tag or commit; defaults to the default branch"),
+        metadata_only: z.boolean().optional().describe("Return metadata only, without image bytes; use for verification instead of visual review")
+      }),
+      outputSchema: downloadResultSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true }
+    }, async ({ repo, path, ref, metadata_only = false }) => {
+      try {
+        const image = await downloadGithubImage({ repo, path, ref }, env);
+        const result = resultContent({ repo, path, ref: ref ?? null, ...await imageMetadata(image) });
+        if (!metadata_only) result.content.push(imageToMcpContent(image));
+        return result;
+      } catch (error) {
+        return errorContent(error);
+      }
+    });
+  }
+  if (env.GITHUB_TOKEN && env.MCP_CAN_WRITE === true && env.IMAGES) {
+    server.registerTool("transform_github_image", {
+      title: "Transform and save a GitHub image",
+      description: `Use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save to a new path on the same existing branch. Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Preserve the original and never overwrite existing files. Unspecified options use Cloudflare defaults.`,
+      inputSchema: transformSchema,
+      outputSchema: transformResultSchema,
+      annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: false }
+    }, async (input) => {
+      try {
+        const result = await transformGithubImage(input, env);
+        return resultContent(result);
+      } catch (error) {
+        return errorContent(error);
+      }
+    });
+  }
+  return server;
+}

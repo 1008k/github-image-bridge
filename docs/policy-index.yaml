@@ -1,0 +1,22 @@
+version: 4
+
+documents:
+  project_spec: docs/project-spec.md
+  readme: README.md
+  readme_ja: README.ja.md
+  setup: docs/setup.md
+  setup_ja: docs/setup.ja.md
+
+precedence:
+  - docs/project-spec.md
+  - README.md
+
+read_path:
+  required:
+    - docs/project-spec.md
+  default:
+    - README.md
+  situational:
+    - README.ja.md
+    - docs/setup.md
+    - docs/setup.ja.md

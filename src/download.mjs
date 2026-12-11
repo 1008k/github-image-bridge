@@ -1,0 +1,47 @@
+import { ImageBridgeError } from "./errors.mjs";
+import { detectFormat, formats } from "./formats.mjs";
+import { readLimitedBytes, MAX_BYTES } from "./inspect.mjs";
+import { githubToken, validateDestination, validateImageLocation } from "./github.mjs";
+
+const API = "https://api.github.com";
+
+// MCP image content is base64 on the wire; this does not create a ChatGPT file ID.
+export function imageToMcpContent(image) {
+  let binary = "";
+  for (let i = 0; i < image.bytes.length; i += 8192)
+    binary += String.fromCharCode(...image.bytes.subarray(i, i + 8192));
+  return { type: "image", mimeType: image.mime_type, data: btoa(binary) };
+}
+
+export async function imageMetadata(image) {
+  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", image.bytes)), b => b.toString(16).padStart(2, "0")).join("");
+  return { format: image.format, size_bytes: image.size_bytes, sha256 };
+}
+
+export async function downloadGithubImage({ repo, path, ref }, env, {
+  fetchImpl = fetch, maxBytes = MAX_BYTES
+} = {}) {
+  const allowedOwners = env.GITHUB_ALLOWED_OWNERS || "";
+  validateImageLocation({ repo, path, allowedOwners });
+  if (ref !== undefined) validateDestination(null, { repo, path, branch: ref, allowedOwners });
+
+  const token = githubToken(env);
+  const url = `${API}/repos/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const fullUrl = ref === undefined ? url : url + "?ref=" + encodeURIComponent(ref);
+  const response = await fetchImpl(fullUrl, {
+    headers: {
+      authorization: `Bearer ${token}`,
+      accept: "application/vnd.github.raw+json",
+      "x-github-api-version": "2022-11-28",
+      "user-agent": "github-image-bridge"
+    },
+    redirect: "manual",
+    signal: AbortSignal.timeout(15_000)
+  });
+  if (response.status !== 200) throw new ImageBridgeError(`GitHub image download failed: HTTP ${response.status}`);
+  const bytes = await readLimitedBytes(response, maxBytes);
+  const format = detectFormat(bytes);
+  if (!format) throw new ImageBridgeError("Unsupported image format");
+  validateDestination({ format }, { repo, path, branch: ref ?? "main", allowedOwners });
+  return { bytes, format, mime_type: formats[format], size_bytes: bytes.length };
+}

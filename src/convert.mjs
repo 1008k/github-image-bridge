@@ -1,0 +1,46 @@
+import { ImageBridgeError } from "./errors.mjs";
+import { downloadGithubImage } from "./download.mjs";
+import { formats, detectFormat } from "./formats.mjs";
+import { readLimitedBytes } from "./inspect.mjs";
+import { validateDestination, githubToken, uploadImageToGitHub } from "./github.mjs";
+
+// Images Bindingのinput()上限。通常のMCP転送上限とは区別する。
+export const MAX_CONVERSION_INPUT_BYTES = 20_000_000;
+export const conversionFormats = ["webp", "avif", "jpeg", "png", "gif"];
+
+export async function transformGithubImage({ repo, path, ref, output_path, format, quality, anim, ...transformOptions }, env, {
+  download = downloadGithubImage, upload = uploadImageToGitHub
+} = {}) {
+  if (env.MCP_CAN_WRITE !== true) throw new ImageBridgeError("Write permission is required");
+  if (!env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
+  const allowedOwners = env.GITHUB_ALLOWED_OWNERS || "";
+  validateDestination(null, { repo, path, branch: ref, allowedOwners });
+  validateDestination({ format }, { repo, path: output_path, branch: ref, allowedOwners });
+  if (path === output_path) throw new ImageBridgeError("Source and destination paths must be different");
+  if (!conversionFormats.includes(format)) throw new ImageBridgeError("Unsupported output format");
+  const token = githubToken(env);
+  const source = await download({ repo, path, ref }, env, { maxBytes: MAX_CONVERSION_INPUT_BYTES });
+  const converted = await convertImage(source, { format, quality, anim, ...transformOptions }, env);
+  const result = await upload(converted, { repo, path: output_path, branch: ref, allowedOwners, token });
+  return { ...result, source_path: path, ...conversionStats(source, converted) };
+}
+
+export function conversionStats(source, converted) {
+  return { original_bytes: source.size_bytes, converted_bytes: converted.size_bytes, reduction_ratio: 1 - converted.size_bytes / source.size_bytes };
+}
+
+export async function convertImage(source, { format, quality, anim, ...transformOptions }, env) {
+  if (!env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
+  if (!conversionFormats.includes(format)) throw new ImageBridgeError("Unsupported output format");
+  const transform = Object.fromEntries(Object.entries(transformOptions).filter(([, value]) => value !== undefined));
+  const output = Object.fromEntries(Object.entries({ format: formats[format], quality, anim }).filter(([, value]) => value !== undefined));
+  let image = env.IMAGES.input(new Blob([source.bytes]).stream());
+  if (Object.keys(transform).length) image = image.transform(transform);
+  const response = (await image.output(output)).response();
+  if (!response.ok) throw new ImageBridgeError(`Image transformation failed: HTTP ${response.status}`);
+  const bytes = await readLimitedBytes(response);
+  const actualFormat = detectFormat(bytes);
+  if (actualFormat !== format) throw new ImageBridgeError("Transformed image format does not match the requested format");
+  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
+  return { bytes, format, size_bytes: bytes.length, sha256 };
+}

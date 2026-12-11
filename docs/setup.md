@@ -1,0 +1,188 @@
+# Setup guide
+
+[README](../README.md) · [日本語](setup.ja.md)
+
+## Requirements
+
+- Your own GitHub and Cloudflare accounts, with Workers, KV, Images and Rate Limiting bindings available.
+- A remote MCP client supporting Streamable HTTP and OAuth. File attachments require client support for `openai/fileParams`; direct HTTPS URL imports use ordinary MCP tool arguments.
+- Git, Node.js 22 or later, and npm for CLI installation.
+
+This server is intended for a single user per deployment, not a shared hosted service. Cloudflare usage may incur charges; see [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Images pricing](https://developers.cloudflare.com/images/pricing/).
+
+## AI-assisted installation
+
+Agents should inspect their available environment and permissions:
+
+- With a safe interactive terminal and cf, use the standard CLI setup.
+- With Cloudflare API access, follow [direct API deployment](#direct-api-deployment) and the deployment configuration steps.
+- Otherwise, guide the user through local CLI deployment and assist with client registration afterward.
+
+A dedicated Cloudflare integration is not required. Confirm whether to connect, update, or create a new instance before changing an existing deployment.
+
+Generate a cryptographically random connection key (256 bits recommended) and register it as `MCP_ACCESS_SECRET` if secure generation, storage and handoff are possible. Otherwise, guide the user to generate and save a valid key and enter it through a secure local secrets file or the Cloudflare dashboard for an existing Worker. The user should also register the PAT directly if no secure input channel is available.
+
+Do not request GitHub PATs or Cloudflare credentials in chat. Avoid handing off the connection key through chat; only consider this in a private conversation if the user explicitly requests it and understands retention and access risks. Rotate exposed keys.
+
+On completion, report the MCP URL including `/mcp`, how the user can access their saved key, connection steps and any remaining tasks or checks. Do not generate or change keys merely to connect an existing server.
+
+## Install with the CLI
+
+Clone the source (no fork required) and authenticate with Cloudflare:
+
+```sh
+git clone https://github.com/1008k/github-image-bridge.git
+cd github-image-bridge
+npm ci
+npx cf auth login
+npx cf auth whoami
+```
+
+Confirm the target account and that no unrelated Worker uses the name `github-image-bridge`. Enable your workers.dev subdomain in the Cloudflare dashboard if necessary. To deploy a separate instance (including a test instance), change `worker.name` in `cloudflare.config.ts` before building or deploying, use an independent OAuth KV namespace and connection key, and set `MCP_BASE_URL` to the new Worker origin.
+
+### Create a GitHub fine-grained PAT
+
+Open the [PAT creation form](https://github.com/settings/personal-access-tokens/new?name=GitHub+Image+Bridge&description=Image+transfer+and+transformation+via+MCP&contents=write) with the name and Contents permission prefilled. Select the resource owner, required repositories and expiration. Use Contents: Read and write for uploads and transformations, or Read-only for downloads.
+
+### Configure variables and secrets
+
+Generate and securely save a random connection key (256 bits recommended; 32–256 printable ASCII characters without spaces). In a private, unrecorded terminal:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Create a private local file named `secrets.deploy.json` using a secure editor:
+
+```json
+{
+  "MCP_BASE_URL": "https://github-image-bridge.YOUR-SUBDOMAIN.workers.dev",
+  "GITHUB_ALLOWED_OWNERS": "your-name",
+  "GITHUB_TOKEN": "YOUR_FINE_GRAINED_PAT",
+  "MCP_ACCESS_SECRET": "YOUR_RANDOM_CONNECTION_KEY"
+}
+```
+
+Use the actual Worker HTTPS origin without a path and comma-separated allowed owners. All four settings are declared as secret bindings. Keep the file out of version control (ignored by this repository), restrict access to it, and remove it after deployment and verification succeed. Save the PAT and connection key separately in secure storage. Do not put real values in commands or chat. For an existing Worker, update individual values securely in the Cloudflare dashboard. If a PAT may have been exposed, revoke it and replace it. If a connection key may have been exposed, rotate it and reauthorize clients.
+
+### Deploy
+
+```sh
+npm run deploy -- --secrets-file secrets.deploy.json
+```
+
+The CLI provisions the OAuth KV and configures the Images and Rate Limit bindings. Record the public URL and check that `/health` returns `ok` before connecting. If deployment fails, inspect the Worker and KV before retrying; do not blindly delete resources.
+
+## Connect an MCP client
+
+Use the Worker HTTPS URL and its connection key (`MCP_ACCESS_SECRET`), not the GitHub PAT.
+
+1. After configuration is applied, verify that `/health` returns `ok`.
+2. Register the Worker URL with `/mcp` appended in a Streamable HTTP and OAuth capable MCP client.
+3. Enter the connection key on the authorization page. The page supports English and Japanese and allows retrying an incorrect key.
+4. Authorize `mcp:read`; also grant `mcp:write` for uploads and transformations.
+
+Start with a download, then test URL imports, file uploads (if supported), and transformations on an existing working branch. Do not redeploy or rotate the key just to add or reconnect a client.
+
+## Updating
+
+From the original checkout, confirm the account, Worker name and existing KV namespace ID before deployment. Preserve local configuration for renamed instances.
+
+```sh
+git pull --ff-only
+npm ci
+npx cf auth whoami
+npm run deploy
+```
+
+Do not provision a replacement KV for an existing instance. If necessary, set its existing namespace ID in the local configuration before deploying. After updating, verify that the OAuth KV, four secrets and authorization are retained. Refresh the MCP tool list and reauthorize if necessary.
+
+## Manual setup and recovery
+
+Inspect the existing Worker and bindings before completing missing configuration. Never regenerate the connection key merely to recover a deployment.
+
+### Direct API deployment
+
+If an agent can deploy via the Cloudflare API but cannot run authenticated cf commands, build locally first:
+
+```sh
+npm ci
+npx cf build
+```
+
+Use the generated `.cloudflare/output/v1/workers/default/worker.config.json` and bundled modules (entry point `.cloudflare/output/v1/workers/default/bundle/oauth.js`), not the unbundled source entry point. The deployment configuration is [cloudflare.config.ts](../cloudflare.config.ts); see the [Cloudflare Build Output documentation](https://developers.cloudflare.com/cf/projects/). Configure an independent OAuth KV, Images, Rate Limit, public URL and the four secrets above. Preserve the existing KV and secrets during updates. The v0.9.0 minified JavaScript bundle is approximately 493 KB (uncompressed; actual size may vary). If the generated bundle cannot be transferred safely, use the CLI on the user's machine.
+
+For direct script uploads, explicitly enable the Worker's workers.dev route using `POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` with `{"enabled":true}`; `workersDev: true` in the build configuration does not itself activate the route when using the API directly. Ensure the account's workers.dev subdomain already exists.
+
+When updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, include `"keep_bindings": ["secret_text"]` in the multipart upload metadata to retain all four existing secrets. Supply the existing OAuth KV namespace ID and required Images and Rate Limit bindings in the upload metadata. Omitting secret retention may remove the secrets. Check `/health` and confirm an already authorized MCP client can still download after the update. See the [Worker upload metadata reference](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/).
+
+## Tools
+
+### Upload
+
+`upload_github_image` accepts `{file, repo, branch, path}`. The file is provided through `openai/fileParams`. Specify a repository (e.g. `your-name/example`), an existing branch and a new relative image path. Missing branches and existing destination files are rejected.
+
+`import_github_image` accepts `{url, repo, branch, path}` and uses the same validation and save pipeline. Provide a trusted direct HTTPS image URL accessible to the Worker, without redirects or additional authentication headers. Do not invent URLs or copy signed URLs into chat. The client must be able to supply an actual image URL; this tool does not generate images or resolve provider-specific file IDs.
+
+Both upload and import accept an optional `transform` object (the same conversion options as the transform tool, including required `format`). For example, set `path` to `assets/hero.webp` and `transform` to `{"format":"webp","width":1200,"quality":85}`. With Images enabled, the input limit is 20 MB and the saved output limit is 5 MB. Only the final image is committed; failed conversions do not save files.
+
+Successful operations return MCP `structuredContent` alongside the existing text representation. Downloads also return standard MCP `image` content.
+
+Uploads and downloads support PNG, WebP, JPEG (.jpg/.jpeg), GIF, AVIF, APNG, ICO and ICNS, up to 5,000,000 bytes. APNG may use .apng or .png. The actual format must match the extension. No conversion takes place during ordinary transfers.
+
+### Download
+
+`download_github_image` accepts `{repo, path, ref?, metadata_only?}`. Set `metadata_only: true` to receive format, size and SHA-256 of the actual bytes without image content. The default branch is used when ref is omitted. The tool reads binary data via the GitHub Contents Raw API within the configured owner and PAT permissions, validates format and size, and returns MCP image content. It does not create a ChatGPT file ID. Display and editing support depend on the client.
+
+### Transform
+
+`transform_github_image` uses Cloudflare Images to transform a repository image and save it to a new path on the same existing branch. The original is preserved.
+
+```json
+{
+  "repo": "your-name/example",
+  "ref": "feature/optimize-images",
+  "path": "assets/example.png",
+  "output_path": "assets/example.webp",
+  "format": "webp",
+  "quality": 85,
+  "width": 1200
+}
+```
+
+Output formats: WebP, AVIF, JPEG, PNG and GIF. Resize, adjust quality and colors, remove backgrounds, trim borders and more.
+
+- `segment: "foreground"`: remove the background using AI; use WebP or PNG to preserve transparency.
+- `trim: "border"`: automatically trim borders.
+- `background: "#ffffff"`: fill transparent areas with white.
+- `fit: "cover"`, `gravity: "auto"`: crop using automatic point-of-interest detection.
+
+See the tool schema and [Cloudflare Images binding documentation](https://developers.cloudflare.com/images/optimization/binding/) for supported options and defaults. Maximum input is 20 MB; maximum output is 5 MB. The response includes the destination, commit SHA, image SHA-256, original and converted sizes and reduction ratio. No image content is returned by the transform tool, and no intermediate files are stored persistently.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| HTTP 503 | Four runtime settings and required bindings |
+| HTTP 400 (server URL) | MCP URL origin matches MCP_BASE_URL |
+| Authorization failure | Connection key and client reauthorization |
+| Repository access failure | PAT expiration, resource owner, repository selection, Contents permission and allowed owners |
+| Missing write tools | OAuth write scope, Images binding and client tool refresh |
+| Reauthorization required | OAuth KV binding and client connection state |
+
+Restrict PAT permissions and never record credentials or signed URLs in logs, command arguments, repositories or chat. Public GitHub repositories may be readable outside the PAT's selected repository list, so restrict allowed owners as well. Image download URLs must use HTTPS; local/internal hostnames, IP literals and redirects are rejected, but resolved DNS addresses are not validated. Do not operate this server as a public multi-user service.
+
+## Verification
+
+Muse verified v0.9.0 on a fresh Worker deployed via the Cloudflare API, including OAuth, all four tools, metadata-only downloads, import with conversion and SHA-256 verification. Redeployment preserved access without reauthorization. The standard CLI deployment with interactive login and the authorization page in a real browser have not been tested on this version. Image generation itself is provided by the client or another image tool, not by this server.
+
+## Development
+
+```sh
+npm ci
+npm run check
+```
+
+See the [project specification](project-spec.md) and [agent instructions](../AGENTS.md) for development constraints.
+
+Update dependencies with npm and commit both `package.json` and `package-lock.json`. Use the official npm registry when generating the lockfile so installation remains independent of runner-specific mirrors.

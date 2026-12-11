@@ -1,0 +1,97 @@
+# GitHub Image Bridge
+
+English | [日本語](README.ja.md)
+
+**From AI to GitHub. From GitHub to AI.**
+
+Create images with your AI assistant, send them straight to GitHub, and optimize repository assets without leaving your AI workflow.
+
+GitHub Image Bridge is a lightweight, self-hosted MCP server powered by Cloudflare Workers. It connects AI clients such as ChatGPT to GitHub for image transfer and optimization — no manual download, local conversion, or re-upload required.
+
+[Get started](#setup) · [Example prompts](#what-you-can-do) · [Setup guide](docs/setup.md)
+
+## Stop switching tools just to move an image
+
+```mermaid
+flowchart TD
+  subgraph Before["Before"]
+    A["Generate with AI"] --> B["Download and convert"] --> C["Upload and commit"]
+  end
+  subgraph After["After"]
+    D["Generate and ask AI to save"] --> E["Image Bridge: retrieve and convert"] --> F["Save on your working branch"]
+  end
+```
+
+Optional conversion before saving commits only the final asset. Originals are preserved and existing files are never overwritten.
+
+## Move images, not tokens
+
+Uploading and converting images does not require routing image binaries through the model's tool arguments or results. Image Bridge transfers and processes the bytes in the cloud and returns compact metadata, including commit SHA, blob SHA and SHA-256.
+
+In a Muse workflow, a 324,342-byte image would require 432,456 Base64 characters if passed as text to a GitHub API tool. Image Bridge instead accepts a file reference or URL and returns metadata. In another observed conversion, 262,878 bytes became 65,150 bytes without returning the image to the model. These are workflow examples, not measured token or cost savings; actual savings depend on how the client handles tool data.
+
+For visual review, download the image normally. For verification, request metadata only to receive the size, format and SHA-256 without image content.
+
+## What you can do
+
+| Workflow | Example request to your AI assistant |
+| --- | --- |
+| Add AI-generated assets | "Save this generated image to `assets/hero.png` on the existing `feature/design` branch of `your-name/example`." |
+| Review existing images | "Retrieve `assets/logo.png` from `your-name/example` and check how it looks." |
+| Optimize for the web | "Convert `assets/hero.png` to a 1200px-wide WebP at quality 85 and save it as `assets/hero.webp` on the existing `feature/design` branch." |
+| Prepare transparent assets | "Remove the background from `assets/product.jpg` and save a transparent PNG as `assets/product.png` on the existing `feature/design` branch." |
+| Import an image from the web | "Save the image at this trusted direct HTTPS URL to `assets/reference.png` on my existing working branch." |
+
+Use your actual repository, branch and image paths in these example prompts. Image creation and visual review depend on your AI client. Transformations run in Cloudflare Images and save directly to GitHub.
+
+## A word from an AI agent
+
+> It was just the right bridge for transferring images from an AI agent to GitHub.
+>
+> Both uploads and transformations are handled server-side, so I don't have to pass the image data itself back and forth, which helps save tokens. The results include all the information I need to verify the operation, so I could integrate it directly into my workflow.
+>
+> — **Muse**, AI agent (translated from Japanese)
+
+*AI-generated feedback based on actual use of an earlier version of GitHub Image Bridge.*
+
+## Client compatibility
+
+Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `openai/fileParams`; visual review requires MCP image content support.
+
+| AI client | Custom remote MCP | Image Bridge verification |
+| --- | --- | --- |
+| [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | Supported | Upload, download and transform tested on an earlier version |
+| Muse | Supported | v0.9.0: all four tools, metadata-only download and import with conversion verified |
+| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Supported | Not tested |
+| [Gemini](https://support.google.com/gemini/answer/17209137) | Supported with availability restrictions | Not tested |
+| [Grok](https://docs.grok.com/grok/connectors) | Supported | Not tested |
+| Other MCP clients | Depends on the client | Not tested |
+
+Custom MCP availability may depend on the plan, region or account settings. As of December 2026, Gemini custom apps are limited to eligible US users with personal accounts using English. Remote MCP support alone does not guarantee attachment upload or image display.
+
+## Setup
+
+Use your own GitHub and Cloudflare accounts and a remote MCP client. No fork required. Intended for single-user deployments; Cloudflare usage may incur charges.
+
+### Ask an AI agent
+
+> Follow https://github.com/1008k/github-image-bridge/blob/main/docs/setup.md to deploy GitHub Image Bridge to my Cloudflare account and register it with my MCP client. Guide me through required authorizations and secure credential entry.
+
+### Install yourself
+
+Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare CLI and connect your MCP client. The guide also covers existing servers and updates.
+
+## Tools
+
+| MCP tool | Operation |
+| --- | --- |
+| `upload_github_image` | Add an attachment, optionally converted |
+| `import_github_image` | Add from HTTPS URL, optionally converted |
+| `download_github_image` | Retrieve an image or metadata |
+| `transform_github_image` | Transform a repository image into a new file |
+
+Supports PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS. Ordinary transfers: up to 5 MB. Conversion input: up to 20 MB. See [tool usage](docs/setup.md#tools) for details.
+
+## License
+
+[MIT License](LICENSE). See [shared security policy](https://github.com/1008k/.github/blob/main/SECURITY.md) for vulnerability reporting.

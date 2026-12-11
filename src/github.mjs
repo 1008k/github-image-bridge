@@ -1,0 +1,59 @@
+import { ImageBridgeError } from "./errors.mjs";
+import { extensions } from "./formats.mjs";
+const API = "https://api.github.com";
+
+function encodePath(path) {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+
+export function validateImageLocation({ path, repo, allowedOwners = "" }) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo ?? "")) throw new ImageBridgeError("Invalid GitHub repository");
+  const owners = allowedOwners.split(",").map(owner => owner.trim().toLowerCase()).filter(Boolean);
+  if (!owners.includes(repo.split("/")[0].toLowerCase())) throw new ImageBridgeError("Repository owner is not allowed");
+  if (typeof path !== "string" || !/^[A-Za-z0-9_./@-]+\.[A-Za-z0-9]+$/.test(path) || !extensions.has(path.split(".").pop().toLowerCase()) || path.split("/").some(segment => !segment || segment === "." || segment === ".."))
+    throw new ImageBridgeError("Invalid image path");
+}
+
+export function validateDestination(image, { path, repo, branch, allowedOwners = "" }) {
+  validateImageLocation({ path, repo, allowedOwners });
+  if (typeof branch !== "string" || !branch || branch.length > 200 || branch.startsWith("/") || branch.endsWith("/") || branch.includes("..") || branch.includes("//") || branch.includes("@{") || !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(branch)) throw new ImageBridgeError("Invalid GitHub branch or ref");
+  const ext = extensions.get(path.split(".").pop().toLowerCase());
+  if (image && ext !== image.format && !(ext === "png" && image.format === "apng")) throw new ImageBridgeError("Image format does not match the file extension");
+}
+
+export async function uploadImageToGitHub(image, { path, repo, branch, allowedOwners = "", token, fetchImpl = fetch }) {
+  if (!token) throw new ImageBridgeError("GitHub token is not configured");
+  validateDestination(image, { path, repo, branch, allowedOwners });
+  const url = `${API}/repos/${repo}/contents/${encodePath(path)}`;
+  const headers = {
+    "authorization": `Bearer ${token}`,
+    "accept": "application/vnd.github+json",
+    "x-github-api-version": "2022-11-28",
+    "user-agent": "github-image-bridge"
+  };
+  // ブランチが存在することを確認し、既定ブランチへのフォールバックを防ぐ。
+  const branchCheck = await fetchImpl(`${API}/repos/${repo}/branches/${encodeURIComponent(branch)}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  if (branchCheck.status !== 200) throw new ImageBridgeError(`GitHub branch check failed: HTTP ${branchCheck.status}`);
+  // ファイルは新規追加のみ。既存ファイルを上書きしない。
+  const probe = await fetchImpl(url + "?ref=" + encodeURIComponent(branch), { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  if (probe.status === 200) throw new ImageBridgeError("Destination file already exists; refusing to overwrite");
+  if (probe.status !== 404) throw new ImageBridgeError(`GitHub destination check failed: HTTP ${probe.status}`);
+  // 大きな画像でも引数の上限に達しないよう、分割してエンコードする。
+  let binary = "";
+  for (let i = 0; i < image.bytes.length; i += 8192) binary += String.fromCharCode(...image.bytes.subarray(i, i + 8192));
+  const body = JSON.stringify({
+    message: `Add image: ${path}`,
+    content: btoa(binary),
+    branch
+  });
+  const response = await fetchImpl(url, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  if (response.status !== 201) throw new ImageBridgeError(`GitHub upload failed: HTTP ${response.status}`);
+  const result = await response.json();
+  return { repo, branch, path, commit_sha: result.commit?.sha ?? null, blob_sha: result.content?.sha ?? null, size_bytes: image.size_bytes, sha256: image.sha256, format: image.format };
+}
+
+export function githubToken(env) {
+  const token = env.GITHUB_TOKEN;
+  if (typeof token !== "string" || !token.startsWith("github_pat_") || /\s/.test(token)) throw new ImageBridgeError("GitHub fine-grained PAT is not configured");
+  return token;
+}

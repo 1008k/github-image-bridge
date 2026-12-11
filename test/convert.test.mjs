@@ -1,0 +1,77 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { transformGithubImage } from "../src/convert.mjs";
+import { transformSchema } from "../src/index.mjs";
+
+const args = { repo: "example-owner/images", path: "image.png", ref: "feature/images", output_path: "image.webp", format: "webp" };
+const bytes = Uint8Array.from([82,73,70,70,8,0,0,0,87,69,66,80,86,80,56,32]);
+function setup(response = new Response(bytes)) {
+  const calls = [];
+  const handle = {
+    transform(options) { calls.push(["transform", options]); return this; },
+    async output(options) { calls.push(["output", options]); return { response: () => response }; }
+  };
+  const env = { GITHUB_ALLOWED_OWNERS: "example-owner", GITHUB_TOKEN: "github_pat_test", MCP_CAN_WRITE: true, IMAGES: { input(stream) { assert.ok(stream instanceof ReadableStream); calls.push(["input"]); return handle; } } };
+  const deps = {
+    download: async (input, env, options) => { calls.push(["download", input, options]); return { bytes: new Uint8Array(100), size_bytes: 100 }; },
+
+    upload: async (image, options) => { calls.push(["upload", options]); assert.deepEqual(image.bytes, bytes); assert.match(image.sha256, /^[a-f0-9]{64}$/); return { path: options.path, commit_sha: "commit" }; }
+  };
+  return { calls, env, deps };
+}
+
+test("変換設定をCloudflareへ渡し元画像と異なるパスへ保存する", async () => {
+  const { calls, env, deps } = setup();
+  const options = {
+    segment: "foreground", trim: { border: { color: "#ffffff", tolerance: 0.2, keep: 4 } },
+    background: "#ffffff", gravity: { x: 0.5, y: 0.3, mode: "box-center" }, rotate: 90, flip: "h", brightness: 1.2,
+    contrast: 1.1, saturation: 0, gamma: 1.2, sharpen: 1, blur: 0,
+    border: { color: "white", width: 4 }
+  };
+  const result = await transformGithubImage(transformSchema.parse({ ...args, ...options, width: 1200, quality: 85, anim: false }), env, deps);
+  assert.deepEqual(calls.map(c => c[0]), ["download", "input", "transform", "output", "upload"]);
+  assert.equal(calls[0][2].maxBytes, 20_000_000);
+  assert.deepEqual(calls[2][1], { ...options, width: 1200 });
+  assert.deepEqual(calls[3][1], { format: "image/webp", quality: 85, anim: false });
+  assert.equal(calls[4][1].branch, args.ref);
+  assert.equal(result.path, args.output_path);
+  assert.equal(result.original_bytes, 100);
+  assert.equal(result.converted_bytes, bytes.length);
+});
+
+test("省略したオプションはCloudflareの既定値を使う", async () => {
+  const { calls, env, deps } = setup();
+  await transformGithubImage(args, env, deps);
+  assert.equal(calls.some(c => c[0] === "transform"), false);
+  assert.deepEqual(calls.find(c => c[0] === "output")[1], { format: "image/webp" });
+});
+
+test("権限不足・不正パス・形式不一致は取得前に拒否する", async () => {
+  const { calls, env, deps } = setup();
+  await assert.rejects(transformGithubImage(args, { ...env, MCP_CAN_WRITE: false }, deps), /Write permission/);
+  for (const input of [
+    { ...args, repo: "other/images" },
+    { ...args, output_path: "../image.webp" },
+    { ...args, output_path: "image.png" },
+    { ...args, path: "image.webp" },
+    { ...args, ref: undefined }
+  ]) await assert.rejects(transformGithubImage(input, env, deps));
+  assert.deepEqual(calls, []);
+});
+
+test("変換失敗・不正な出力・サイズ超過では保存しない", async () => {
+  for (const response of [new Response(null, { status: 500 }), new Response("not image"), new Response(new Uint8Array(5_000_001))]) {
+    const { calls, env, deps } = setup(response);
+    await assert.rejects(transformGithubImage(args, env, deps));
+    assert.equal(calls.some(c => c[0] === "upload"), false);
+  }
+});
+
+test("MCP変換スキーマは標準オプションの形式を受け付け、未知のキーや不正な型を拒否する", () => {
+  for (const options of [{ trim: "border", gravity: "face" }, { trim: { border: true }, gravity: "auto" }, { trim: { top: 4, left: 2 }, fit: "squeeze" }, { border: { top: 2, bottom: 3 }, blur: 0.5 }]) {
+    assert.deepEqual(transformSchema.parse({ ...args, ...options }), { ...args, ...options });
+  }
+  for (const options of [{ segment: "background" }, { gravity: { x: "0.5" } }, { trim: { unknown: true } }, { unknown: true }]) {
+    assert.equal(transformSchema.safeParse({ ...args, ...options }).success, false);
+  }
+});

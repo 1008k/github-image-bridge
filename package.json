@@ -1,0 +1,25 @@
+{
+  "name": "github-image-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "deploy": "cf deploy",
+    "check": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.6.7",
+    "@cloudflare/workers-oauth-provider": "^1.4.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.1",
+    "cf": "1.1.0"
+  },
+  "description": "A self-hosted MCP server for transferring and transforming images between AI clients and GitHub.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  }
+}

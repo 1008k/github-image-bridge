@@ -1,0 +1,200 @@
+# セットアップガイド
+
+[README](../README.ja.md) · [English](setup.md)
+
+## 利用条件
+
+- GitHubアカウントとCloudflareアカウント（Workers、KV、Images、Rate Limiting Binding）。
+- Streamable HTTPとOAuthに対応するリモートMCPクライアント。添付ファイルからの追加には `openai/fileParams` が必要です。HTTPS URLからの追加は標準のMCPツール引数で利用できます。
+- CLIで導入する場合はGit、Node.js 22以降、npm。
+
+利用者自身のCloudflare環境で運用します。利用量や機能によってCloudflareの[Workers](https://developers.cloudflare.com/workers/platform/pricing/)・[Images](https://developers.cloudflare.com/images/pricing/)などの料金が発生する場合があります。
+
+## AIエージェントによる導入
+
+エージェントは実行環境と権限を確認し、以下の経路から選択してください。Cloudflare専用の連携機能は必須ではありません。
+
+- 安全な対話端末とcfを利用できる場合は、標準のCLIセットアップを使用します。
+- Cloudflare APIなどでデプロイできる場合は、[API経由のデプロイ](#api経由のデプロイ)とデプロイの設定項目に従います。
+- どちらも利用できない場合は、利用者の端末でCLIを実行する手順を案内し、デプロイ後のMCP登録を補助します。
+
+必要な認可や機密情報の設定は利用者に案内してください。既存環境がある場合は、接続・更新・新規作成のどれが必要かを確認し、意図しない上書きを避けてください。
+
+新規導入時は接続キーの生成・登録も作業に含めます。
+
+- 安全な生成・登録・受け渡しが可能なら、エージェントが暗号学的に安全な乱数で接続キーを生成し（256bit相当を推奨）、`MCP_ACCESS_SECRET` に登録します。利用者だけがアクセスできるパスワード管理ツールや記録されない対話端末などを利用し、再接続に備えて保存できるようにします。
+- 安全な経路がない場合は、利用者が[接続キーの条件](#workersのvariablesとsecretsを設定する)を満たすキーを安全な方法で生成・保存し、安全なローカルSecretファイルまたは既存WorkerのCloudflare Dashboardで設定する方法を案内してください。PATも安全な入力経路がない場合は利用者が直接登録します。
+- 接続キーを通常のチャットで受け渡すことは推奨しません。ほかの方法が利用できず、利用者が履歴への残存や第三者アクセスのリスクを理解して明示的に希望する場合に限り、非共有の会話で受け渡す選択肢があります。PATやCloudflareの認証情報はチャットで要求しないでください。接続キーが漏えいした可能性がある場合は変更してください。
+
+導入完了時は、MCP接続先URL（`/mcp`まで）、接続キーの保存先または利用者が設定したキーを使う旨、接続手順、未完了の設定や確認事項を伝えてください。既存サーバーへの接続だけならキーの生成・変更は不要です。
+
+## CLIでセットアップする
+
+配布元のソースを取得し、Cloudflareで認証します。フォークは不要です。
+
+```sh
+git clone https://github.com/1008k/github-image-bridge.git
+cd github-image-bridge
+npm ci
+npx cf auth login
+npx cf auth whoami
+```
+
+対象アカウントを確認し、同名の無関係なWorkerがないことを確認してください。必要ならダッシュボードでworkers.devサブドメインを設定します。テスト用など別名で導入する場合は、ビルド・デプロイ前に `cloudflare.config.ts` の `worker.name` を変更し、独立したOAuth KVと接続キーを使用します。`MCP_BASE_URL` も新しいWorkerのoriginに合わせてください。
+
+### GitHubのFine-grained PATを発行する
+
+[GitHub Image Bridge用のPATを発行する](https://github.com/settings/personal-access-tokens/new?name=GitHub+Image+Bridge&description=Image+transfer+and+transformation+via+MCP&contents=write) から、名前とContents権限が入力済みのフォームを開きます。Resource ownerと利用するリポジトリを選択し、有効期限を設定します。Repository permissionsのContentsがRead and writeになっていることを確認します。取得のみならRead-onlyでも利用できます。
+
+### WorkersのVariablesとSecretsを設定する
+
+暗号学的に安全な乱数で接続キーを生成して保存します。空白を除く印字可能ASCII文字32〜256文字、256bit相当の乱数を推奨します。記録されない端末で実行してください。
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+安全なエディタでローカルに `secrets.deploy.json` を作成します。
+
+```json
+{
+  "MCP_BASE_URL": "https://github-image-bridge.YOUR-SUBDOMAIN.workers.dev",
+  "GITHUB_ALLOWED_OWNERS": "your-name",
+  "GITHUB_TOKEN": "YOUR_FINE_GRAINED_PAT",
+  "MCP_ACCESS_SECRET": "YOUR_RANDOM_CONNECTION_KEY"
+}
+```
+
+実際のWorkerのHTTPS URL（パスなし）と許可Ownerのカンマ区切りリストを指定します。4項目ともSecret Bindingとして宣言しています。このファイルはGit管理対象外です。アクセスを制限し、デプロイと動作確認が完了したら削除してください。PATと接続キーは別途安全に保管します。実際の値をコマンド引数やチャットに記録しないでください。既存Workerの変更はCloudflare Dashboardで安全に行えます。PATの漏えいが疑われる場合は失効させて再発行し、接続キーの漏えいが疑われる場合はキーを変更してクライアントを再認証してください。
+
+### デプロイ
+
+```sh
+npm run deploy -- --secrets-file secrets.deploy.json
+```
+
+cfがOAuth用KVを作成し、Images・Rate Limit Bindingを設定します。公開URLを控え、`/health` が `ok` を返すことを確認してください。失敗時はWorkerとKVの状態を確認してから再実行し、むやみに削除しないでください。
+
+## MCPクライアントへの接続
+
+既存サーバーへの初回接続、別のMCPクライアントへの追加、再接続は同じ手順です。必要なのはWorkerの公開URLと、そのWorkerに設定した接続キー（`MCP_ACCESS_SECRET`）です。GitHub PATはクライアントに登録しません。
+
+リモートMCP（Streamable HTTP）とOAuthに対応するクライアントを利用してください。AIエージェントに登録を依頼する場合も、接続キーは認可画面で利用者が入力してください。既存サーバーの再デプロイや接続キーの再発行は不要です。
+
+Cloudflare側で設定を保存・反映してから接続します。
+
+- 公開URLの `/health` が `ok` を返すことを確認します。
+- MCPクライアントに公開URL + `/mcp` を登録し、認可画面で接続キーを入力し、権限を確認して接続します。入力が誤っていた場合は同じ画面で再入力できます。認可画面はブラウザーの言語設定に応じて日本語または英語で表示されます。
+- `mcp:read` は必須、画像の追加・変換には `mcp:write` も許可します。
+- まず画像取得を試し、次に既存のテスト用作業ブランチで画像変換・追加を確認します。添付画像の追加はファイル受け渡し仕様に対応したクライアントで確認し、URLからの追加は直接取得可能な画像URLで確認します。
+
+## 更新・運用
+
+初回に取得した作業ディレクトリで更新します。デプロイ前に対象アカウント・Worker名・既存KVのIDを確認し、別名で導入した場合はローカル設定を保持してください。
+
+```sh
+git pull --ff-only
+npm ci
+npx cf auth whoami
+npm run deploy
+```
+
+既存環境に新しいKVを作成しないでください。必要ならデプロイ前にローカル設定に既存KVのIDを指定します。更新後は既存OAuth KV・4つのSecret・認可状態が維持されることを確認してください。デプロイ後はMCPクライアントのツール一覧を更新し、必要なら再認証します。
+
+## 手動セットアップ・復旧
+
+既存のWorkerとBindingを確認し、不足している設定を補います。復旧のためだけに接続キーを再生成しないでください。
+
+### API経由のデプロイ
+
+Cloudflare APIで直接デプロイする場合は、ソースと依存関係を取得し、cfでビルドします。
+
+```sh
+npm ci
+npx cf build
+```
+
+生成された `.cloudflare/output/v1/workers/default/worker.config.json` とバンドル済みモジュール（エントリーポイント `.cloudflare/output/v1/workers/default/bundle/oauth.js`）を利用します。未バンドルのエントリーファイルだけでは動作しません。設定の正本は [cloudflare.config.ts](../cloudflare.config.ts) です。[CloudflareのBuild Output仕様](https://developers.cloudflare.com/cf/projects/)を参照し、独立したOAuth KV・Images・Rate Limit・公開URLと上記の4つのSecretを設定します。更新時は既存KVとSecretを維持してください。v0.9.0のminify済みJavaScriptバンドルは約493KB（非圧縮、実際のサイズは変動）です。安全にバンドルを転送できない場合は利用者の端末でCLIを使用します。
+
+APIから直接アップロードする場合、`workersDev: true` だけでは公開ルートが有効になりません。アカウントのworkers.devサブドメインを確認し、`POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` に `{"enabled":true}` を送信してWorkerの公開ルートを有効にします。
+
+`PUT /accounts/{account_id}/workers/scripts/{script_name}` で更新する場合は、multipartアップロードのmetadataに `"keep_bindings": ["secret_text"]` を指定し、既存の4つのSecretを維持します。既存OAuth KVのIDとImages・Rate Limit Bindingもmetadataに指定してください。Secretの保持指定を省略すると設定が失われる可能性があります。更新後は `/health` と認可済みMCPクライアントからの画像取得を確認します。[Workerアップロードのmetadata仕様](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/)を参照してください。
+
+## 使い方
+
+### GitHubへの画像追加
+
+MCPツール`upload_github_image`は`{file, repo, branch, path}`を受け取ります。`file`は`openai/fileParams`による画像、`repo`は対象リポジトリ（例:`your-name/example`）、`branch`は既存の作業ブランチ、`path`は保存先の相対パスです。ブランチが存在しない場合や保存先にファイルがある場合は拒否します。
+
+`import_github_image` は `{url, repo, branch, path}` を受け取り、同じ検証・保存処理を利用します。Workerから直接取得できる信頼済みのHTTPS画像URLを指定します。リダイレクトや追加認証ヘッダーには対応しません。URLを推測したり、署名付きURLをチャットへ貼り付けたりしないでください。画像の生成や各サービス独自のファイルID解決は行いません。
+
+両追加ツールは任意の `transform` オブジェクトを受け付けます（変換ツールと同じ変換オプション、`format` 必須）。例：`path` を `assets/hero.webp`、`transform` を `{"format":"webp","width":1200,"quality":85}` に指定。Imagesが有効な場合、入力20MB・出力5MBが上限です。最終画像だけをコミットし、変換失敗時は保存しません。
+
+成功時は既存のテキストに加えてMCP標準の `structuredContent` を返します。画像取得では標準の `image` コンテンツも維持します。
+
+PNG、WebP、JPEG（`.jpg` / `.jpeg`）、GIF、AVIF、APNG、ICO、ICNSに対応します。通常のアップロード・取得では形式変換を行いません。実際の形式と保存先の拡張子を合わせてください。APNGは`.apng`と`.png`の両方で保存できます。最大5,000,000バイトです。
+
+### GitHub画像取得
+
+読み取り専用ツール `download_github_image` は `{repo, path, ref?, metadata_only?}` を指定します。`ref` を省略するとリポジトリのデフォルトブランチから取得します。許可OwnerとPATの権限の範囲でRaw APIからバイナリを取得します。5MB制限・画像形式と拡張子の一致検証を適用します。
+
+通常は取得した画像をMCP標準の `image` コンテンツとして返します。`metadata_only: true` を指定すると実データの形式・サイズ・SHA-256だけを返し、画像コンテンツは省略します。ChatGPTのファイルIDを発行する機能ではなく、形式ごとの表示・編集可否はクライアントに依存します。
+
+### GitHub画像変換
+
+`transform_github_image` はGitHub上の画像を取得し、Cloudflare Images Bindingで変換して同じ既存ブランチへ追加します。元画像は保持し、既存ファイルは上書きしません。
+
+```json
+{
+  "repo": "your-name/example",
+  "ref": "feature/optimize-images",
+  "path": "assets/example.png",
+  "output_path": "assets/example.webp",
+  "format": "webp",
+  "quality": 85,
+  "width": 1200
+}
+```
+
+出力形式はWebP、AVIF、JPEG、PNG、GIF。リサイズ、品質調整、背景除去、余白除去、切り抜き位置、色調整などの標準変換に対応します。代表的な指定例は次のとおりです。
+
+- `segment: "foreground"`：AI背景除去。透過を残す場合はWebPやPNGなどを指定します。
+- `trim: "border"`：余白の自動除去。
+- `background: "#ffffff"`：透過部分を白で塗りつぶす。
+- `fit: "cover"`、`gravity: "auto"`：注目点を自動判定して切り抜く。
+
+利用可能な引数はMCPツール定義、各オプションの挙動は[Cloudflare Imagesの仕様](https://developers.cloudflare.com/images/optimization/binding/)を参照してください。省略時の既定値や変換固有の制約はCloudflareに従います。変換元は最大20MB、変換後および通常転送は最大5MBです。
+
+変換結果は保存先、コミットSHA、元サイズ、変換後サイズ、削減率などを返します。画像データはクライアントへ返さず、中間ファイルも永続保存しません。
+
+`cloudflare.config.ts` の `IMAGES` Bindingを使用します。CloudflareアカウントでImagesの変換が利用可能であることが必要です。AI背景除去を含め、利用量に応じて[料金](https://developers.cloudflare.com/images/pricing/)が発生する場合があります。
+
+## トラブルシューティング
+
+| 症状 | 確認箇所 |
+| --- | --- |
+| HTTP 503 | 4つの実行時設定とBinding |
+| HTTP 400（接続先URL） | MCP URLとBASE URLのoriginが一致しているか |
+| 認証で失敗 | 接続キー、再接続 |
+| リポジトリ取得に失敗 | PATの有効期限、Resource owner、リポジトリ選択、Contents権限、Owner許可リスト |
+| 追加・変換が見えない | OAuthの書き込み権限、IMAGES Binding、クライアントのツール更新 |
+| 再認証が必要 | OAuth KVのBinding、クライアントの接続状態 |
+
+認証情報や署名付きURLはログ、コマンド引数、リポジトリに記録せず、チャットへの貼り付けも避けてください。接続キーの受け渡しについては[AIエージェントに導入を依頼する](#aiエージェントによる導入)を参照してください。PATの権限は必要なリポジトリに限定してください。公開リポジトリはPATの選択範囲外でも読み取れる場合があるため、許可Ownerも限定してください。画像取得元URLはHTTPSに限定し、内部・ローカルホスト名、IPリテラル、リダイレクトなどを拒否しますが、DNS解決先の検証までは行いません。本サーバーを不特定多数向けに公開しないでください。
+
+## 動作確認状況
+
+MuseによるCloudflare API経由の新規Workerへの導入で、v0.9.0のOAuth接続、全4ツール、メタデータのみの取得、変換付きURL追加、SHA-256の照合を確認しました。再デプロイ後も再認可なしで利用できました。対話ログインを伴う標準CLIでの実デプロイと、実ブラウザーでの認可画面の表示は、このバージョンでは未確認です。画像生成自体はAIクライアントや別の画像生成ツールが担います。
+
+## 開発
+
+開発者向けの確認コマンドです。
+
+```sh
+npm ci
+npm run check
+```
+
+要件・制約は[プロジェクト仕様書](project-spec.md)、開発時のルールは[AGENTS.md](../AGENTS.md)を参照してください。
+
+依存関係の更新時はnpmで `package.json` と `package-lock.json` を更新し、両方をコミットしてください。lockfileは公式npmレジストリで生成し、CIランナー固有のミラーへの依存を避けます。
