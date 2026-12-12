@@ -113,8 +113,8 @@ API経由で導入した場合は、最新の正式リリースの成果物を�
 
 ```sh
 git fetch --tags
-# vX.Y.Zを公開済みのリリースタグに置き換える
-git switch --detach vX.Y.Z
+# X.Y.Zを公開済みのリリースタグに置き換える
+git switch --detach X.Y.Z
 npm ci
 npx cf auth whoami
 npm run deploy
@@ -217,3 +217,9 @@ npm run check
 要件・制約は[プロジェクト仕様書](project-spec.md)、開発時のルールは[AGENTS.md](../AGENTS.md)を参照してください。
 
 依存関係の更新時はnpmで `package.json` と `package-lock.json` を更新し、両方をコミットしてください。lockfileは公式npmレジストリで生成し、CIランナー固有のミラーへの依存を避けます。
+
+### リリース（メンテナー向け）
+
+バージョン更新をマージし、公開するタイミングでmainの [Release](https://github.com/1008k/github-image-bridge/actions/workflows/release.yml) Workflowを手動実行します。バージョン入力は不要です。テスト・ビルド・リリースノートの生成・成果物付きReleaseの公開・最新Releaseの `dist` への反映を行います。
+
+失敗時は同じコミットを使用するため、元のWorkflow runを再実行します。公開済み成果物とタグは上書きしません。未公開のドラフトの成果物に不整合がある場合は、状態を確認してそのドラフトだけを削除し（タグは保持）、再実行します。

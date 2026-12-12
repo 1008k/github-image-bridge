@@ -111,8 +111,8 @@ From the original checkout, confirm the account, Worker name and existing KV nam
 
 ```sh
 git fetch --tags
-# Replace vX.Y.Z with the published release tag.
-git switch --detach vX.Y.Z
+# Replace X.Y.Z with the published release tag.
+git switch --detach X.Y.Z
 npm ci
 npx cf auth whoami
 npm run deploy
@@ -207,3 +207,9 @@ npm run check
 See the [project specification](project-spec.md) and [agent instructions](../AGENTS.md) for development constraints.
 
 Update dependencies with npm and commit both `package.json` and `package-lock.json`. Use the official npm registry when generating the lockfile so installation remains independent of runner-specific mirrors.
+
+### Release (maintainers)
+
+After merging the version update, run [Release](https://github.com/1008k/github-image-bridge/actions/workflows/release.yml) on `main` when ready. No version input is needed. The workflow tests, builds, publishes the release with generated notes and assets, and mirrors the latest release to `dist`.
+
+If it fails, rerun the original workflow run to use the same commit. Published assets and tags are not overwritten. If an incomplete draft has inconsistent assets, inspect and remove only that unpublished draft (keep its tag), then rerun.
