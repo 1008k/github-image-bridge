@@ -26,17 +26,17 @@ MCPクライアントと指定のGitHubリポジトリの間で、ローカル�
 
 - リモートMCP向けOAuthサーバーと、接続キーによる本人確認・PATによるリポジトリの読み取りと書き込みを提供する。
 - MCPツール `upload_github_image` は `file`、`repo`、`branch`、`path` を必須入力とする。
-- `upload_github_image` は `openai/fileParams` の必須 `file_id` と `download_url` を維持する。`import_github_image` は `url`、`repo`、`branch`、`path` を必須とし、信頼できる直接取得可能なHTTPS画像URLを受け取る。両者は取得・シグネチャ・サイズ・転送先検証と保存処理を共用する。URLに対する追加認証ヘッダーは受け付けない。Images Bindingがある場合、両ツールは任意の `transform`（既存変換と同じ形式・オプション）を受け付け、取得後に変換して最終画像だけを新規保存する。変換失敗時は保存しない。
-- 許可されたOwner・実在するブランチ・未作成の画像パスへの新規追加のみ受け付ける。
+- `upload_github_image` は `openai/fileParams` の必須 `file_id` と `download_url` を維持する。`import_github_image` は `url`、`repo`、`branch`、`path` を必須とし、信頼できる直接取得可能なHTTPS画像URLを受け取る。両者は取得・シグネチャ・サイズ・転送先検証と保存処理を共用する。URLに対する追加認証ヘッダーは受け付けず、GitHubのPATもURL取得には送信しない。Images Bindingがある場合、両ツールは任意の `transform`（既存変換と同じ形式・オプション）を受け付け、取得後に変換して最終画像だけを保存する。変換失敗時は保存しない。
+- 許可されたOwner・実在するブランチへの保存のみ受け付ける。書き込みツールは既定で新規追加とし、明示的な差し替え依頼がある場合のみ保存先の現在のGit blob SHAを `expected_blob_sha` に指定して更新する。未作成・SHA不一致・通常ファイル以外は拒否し、GitHub Contents APIにもSHAを渡して競合を防ぐ。
 - リポジトリと権限を限定したFine-grained PATを利用し、SHA-256などの転送結果をMCPの `structuredContent` とテキストで返す。取得画像は標準 `image` コンテンツを維持する。
-- MCPツール `download_github_image` は `repo`、`path`、任意の `ref` を入力とし、GitHub Contents Raw APIから画像を取得してMCP `image`コンテンツを返す。`ref` 省略時はデフォルトブランチを使う。実データのSHA-256を返し、`metadata_only: true` の場合は画像コンテンツを返さない。
-- MCPツール `transform_github_image` は `repo`、`path`、`ref`、`output_path`、`format` を必須入力とする。任意の出力・画像変換オプション（リサイズ、背景除去、余白除去、回転、色調整など）をCloudflare Images Bindingへ渡し、同じ既存ブランチに新規画像として保存する。元画像は保持する。
+- MCPツール `download_github_image` は `repo`、`path`、任意の `ref` を入力とし、GitHub Contents Raw APIから画像を取得してMCP `image`コンテンツを返す。`ref` 省略時はデフォルトブランチを使う。実データのSHA-256とGit blob SHAを返し、`metadata_only: true` の場合は画像コンテンツを返さない。
+- MCPツール `transform_github_image` は `repo`、`path`、`ref`、`output_path`、`format` を必須入力とする。任意の出力・画像変換オプション（リサイズ、背景除去、余白除去、回転、色調整など）をCloudflare Images Bindingへ渡し、既存ブランチへ保存する。取得元の `ref` と保存先の任意の `branch` を分離し、省略時は従来どおり `ref` を保存先とする。元画像は明示的なSHA指定による同一パスの差し替えを除いて保持する。
 
 ## 4. 今回やらないこと
 
 - 共有ホスティング・複数ユーザーサービス化。
 - 合成、描画などの本格的な画像編集。
-- 既存ファイルの上書き、ブランチの自動作成、`main` への自動送信。
+- 無条件の上書き、ブランチの自動作成、`main` への自動送信。
 - GitHub App認証やClassic PATへのフォールバック。
 - 汎用ファイルストレージ化や画像以外のファイル転送機能。
 - クライアント固有のファイルID登録、画像生成API、実験的なMCPファイル転送拡張への先行対応。
@@ -48,7 +48,7 @@ MCPクライアントと指定のGitHubリポジトリの間で、ローカル�
 - 転送元URLはHTTPSのみとし、URL上で判別できるローカル・内部ホスト名やIPリテラル、認証情報付きURL、特殊ポート、リダイレクトを拒否する。DNSの解決先IPまでは検証しない（認証済み個人利用の前提でリスクを受容）。URLは信頼できる転送元に限定し、未確認のURLをエージェントが自動取得する用途には使わない。
 - GitHubのOwnerは `GITHUB_ALLOWED_OWNERS` で明示設定する。MCPは十分な強度を持つランダムな接続キー（空白を除く印字可能ASCII文字32〜256文字、256bit相当の乱数を推奨）で認可し、Workers OAuth Providerの同意・トークン管理とRate Limiting Bindingを利用する。設定不足時は拒否し、旧認証や接続キー変更前のトークンは受け入れない。OAuth KVはインスタンスごとに独立させる。認可画面は日本語・英語に対応し、キー入力誤り時は同意トランザクションを更新して再入力できる。試行制限は維持する。
 - OAuthの操作スコープは `mcp:access` に統一する。GitHubの読み取り・書き込み権限はPATに委ね、操作特性はMCPツールのアノテーションで示す。公開リポジトリの読み取りはPATの選択範囲だけでは制限できないためOwner制限も適用する。旧スコープ・旧認可バージョンのトークンは拒否し、再認可を必要とする。
-- 画像変換（追加前の変換を含む）は Images Bindingと書き込み可能なPATを必要とする。入力はImages Bindingの上限に合わせて20,000,000バイト、出力は既存の保存処理に合わせて5,000,000バイトを上限とする。形式・パス検証を適用する。出力はWebP、AVIF、JPEG、PNG、GIF。入力形式の変換可否はCloudflareの対応範囲に依存する。変換オプションの名称・挙動・既定値はCloudflare Imagesに準拠する。MCPは入力の型と構造を検証し、変換固有の数値制約はCloudflareに委ねる。通常転送ではCloudflareで変換できない形式も扱い、MCPの応答サイズとメモリ消費を抑えるため5MB上限を維持する。変換結果を検証してから既存の新規追加処理で保存する。中間ファイルの永続保存は行わない。
+- 画像変換（追加前の変換を含む）は Images Bindingと書き込み可能なPATを必要とする。入力はImages Bindingの上限に合わせて20,000,000バイト、出力は既存の保存処理に合わせて5,000,000バイトを上限とする。形式・パス検証を適用する。出力はWebP、AVIF、JPEG、PNG、GIF。入力形式の変換可否はCloudflareの対応範囲に依存する。変換オプションの名称・挙動・既定値はCloudflare Imagesに準拠する。MCPは入力の型と構造を検証し、変換固有の数値制約はCloudflareに委ねる。通常転送ではCloudflareで変換できない形式も扱い、MCPの応答サイズとメモリ消費を抑えるため5MB上限を維持する。変換結果を検証してから共通の保存処理で保存する。中間ファイルの永続保存は行わない。
 - 正式Releaseはmainの `Release` Workflowを手動実行して作成する。`package.json` のバージョンを取得し、テスト・ビルド・成果物の確認後にGitタグとReleaseを公開する。既存タグの移動や公開済み成果物の上書きは行わない。
 - 正式Releaseにはタグのソースをテスト・ビルドしたデプロイ用Workerバンドル、設定、ライセンス、SHA-256チェックサムを添付する。利用者固有の設定や認証情報は含めず、Cloudflare APIによるビルド不要の導入にも利用できる。成果物はmainに含めない。ファイル取得手段の制約がある環境向けに、最新の正式Releaseと同一の成果物とバージョン情報（`package.json`）を生成物専用の `dist` ブランチにも配置する。
 - MCPサーバーのバージョンは `package.json` を正本とし、機能追加や修正に応じて更新する。`/health` は既存の設定・origin検証を維持し、正常時はHTTP 200とJSONの `status: "ok"`、`version` を返す。
@@ -60,7 +60,7 @@ MCPクライアントと指定のGitHubリポジトリの間で、ローカル�
 - 個人環境の固定値を使わず、セットアップガイドの手順で独立した環境を構築できる。設定漏れや他のユーザーの認証は拒否する。
 
 - 許可された画像を、指定の既存作業ブランチへ新規追加できる。
-- 不正な転送元・形式・サイズ・Owner・パス・ブランチや既存ファイルは拒否する。
+- 不正な転送元・形式・サイズ・Owner・パス・ブランチを拒否する。既存ファイルの更新は明示されたblob SHAが一致する場合だけ許可し、不一致・未作成・競合時は拒否する。
 - `npm run check` のテストが成功し、GitHub Actionsの既存テストも確認できる。
 - OpenAI互換ファイル入力と汎用URL入力からの実際の転送は、必要なタイミングで別途動作確認する。
 - 許可された画像をRaw APIから取得し、元のバイト列を保持したMCP `image`コンテンツを返せる。2MB超のデータもテスト対象とする。

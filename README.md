@@ -34,7 +34,7 @@ flowchart LR
   class H bridge
 ```
 
-Optional conversion before saving commits only the final asset. Originals are preserved and existing files are never overwritten.
+Optional conversion before saving commits only the final asset. Existing files are preserved by default. Explicit replacement requires the current destination Git blob SHA.
 
 ## Powered by Cloudflare Images
 
@@ -53,6 +53,7 @@ For visual review, download the image normally. For verification, request metada
 | Workflow | Example request to your AI assistant |
 | --- | --- |
 | Add AI-generated assets | "Save this generated image to `assets/hero.png` on the existing `feature/design` branch of `your-name/example`." |
+| Replace an image | "Replace the existing image on my working branch with this generated image, checking its current Git blob SHA first." |
 | Review existing images | "Retrieve `assets/logo.png` from `your-name/example` and check how it looks." |
 | Optimize for the web | "Convert `assets/hero.png` to a 1200px-wide WebP at quality 85 and save it as `assets/hero.webp` on the existing `feature/design` branch." |
 | Prepare transparent assets | "Remove the background from `assets/product.jpg` and save a transparent PNG as `assets/product.png` on the existing `feature/design` branch." |
@@ -90,10 +91,10 @@ Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `open
 | Muse | Supported | All four tools, metadata-only download and import with conversion tested on an earlier version |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Supported | Not tested |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | Supported with availability restrictions | Not tested |
-| [Grok](https://docs.grok.com/grok/connectors) | Supported | Not tested |
+| [Grok](https://docs.grok.com/grok/connectors) | Supported | OAuth, tool discovery and image download verified on an earlier version; generated-image upload not verified |
 | Other MCP clients | Depends on the client | Not tested |
 
-Custom MCP availability may depend on the plan, region or account settings. As of December 2026, Gemini custom apps are limited to eligible US users with personal accounts using English. Remote MCP support alone does not guarantee attachment upload or image display. See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
+Custom MCP availability may depend on the plan, region or account settings. As of December 2026, Gemini custom apps are limited to eligible US users with personal accounts using English. Remote MCP support alone does not guarantee attachment upload or image display. AI-assisted installation requires CLI access or equivalent GitHub and Cloudflare access. See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
 
 ## Setup
 
@@ -114,7 +115,7 @@ Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare C
 | `upload_github_image` | Add an attachment, optionally converted |
 | `import_github_image` | Add from HTTPS URL, optionally converted |
 | `download_github_image` | Retrieve an image or metadata |
-| `transform_github_image` | Transform a repository image into a new file |
+| `transform_github_image` | Transform a repository image, optionally across branches |
 
 Supports PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS. Ordinary transfers: up to 5 MB. Conversion input: up to 20 MB. See [tool usage](docs/setup.md#tools) for details.
 

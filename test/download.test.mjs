@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { downloadGithubImage, imageToMcpContent, imageMetadata } from "../src/download.mjs";
 
 const env = { GITHUB_ALLOWED_OWNERS: "example-owner", GITHUB_TOKEN: "github_pat_test" };
@@ -75,8 +76,9 @@ test("画像形式の不一致・取得失敗・サイズ超過を拒否する",
 test("メタデータには画像バイトを含めず実データのSHA-256を返す", async () => {
   const image = await downloadGithubImage(input, env, { fetchImpl: async () => new Response(png) });
   const metadata = await imageMetadata(image);
-  assert.deepEqual(Object.keys(metadata).sort(), ["format", "sha256", "size_bytes"]);
+  assert.deepEqual(Object.keys(metadata).sort(), ["blob_sha", "format", "sha256", "size_bytes"]);
   assert.equal(metadata.size_bytes, png.length);
   const expected = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", png)), b => b.toString(16).padStart(2, "0")).join("");
   assert.equal(metadata.sha256, expected);
+  assert.equal(metadata.blob_sha, createHash("sha1").update(`blob ${png.length}\0`).update(png).digest("hex"));
 });

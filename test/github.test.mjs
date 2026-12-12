@@ -72,3 +72,43 @@ test("読み取り専用PATによるGitHubの書き込み拒否を伝える", as
   } }), /GitHub upload failed: HTTP 403/);
   assert.equal(calls.length, 3);
 });
+
+test("明示された現在のblob SHAで画像を更新し、GitHubにもSHAを渡す", async () => {
+  const sha = "a".repeat(40);
+  const calls = [];
+  const result = await uploadImageToGitHub(image, { ...options, path: "image.png", expected_blob_sha: sha, fetchImpl: async (url, request) => {
+    calls.push(request);
+    if (url.includes("/branches/")) return Response.json({name: options.branch});
+    if (request.method === "PUT") {
+      assert.equal(JSON.parse(request.body).sha, sha);
+      assert.equal(JSON.parse(request.body).branch, options.branch);
+      return Response.json({content:{sha:"new"},commit:{sha:"commit"}});
+    }
+    return Response.json({type:"file",sha});
+  }});
+  assert.equal(result.blob_sha, "new");
+  assert.equal(calls.length, 3);
+});
+
+test("不正SHA・競合・未作成・通常ファイル以外では更新しない", async () => {
+  const sha = "a".repeat(40);
+  for (const [expected_blob_sha, existing, status] of [
+    ["bad", {type:"file",sha}, 200],
+    [sha, {type:"file",sha:"b".repeat(40)}, 200],
+    [sha, null, 404],
+    [sha, {type:"symlink",sha}, 200]
+  ]) {
+    await assert.rejects(uploadImageToGitHub(image, { ...options, path:"image.png", expected_blob_sha, fetchImpl: async (url, request) => {
+      assert.notEqual(request.method, "PUT");
+      return url.includes("/branches/") ? Response.json({name:options.branch}) : Response.json(existing,{status});
+    }}), /SHA|does not exist/);
+  }
+});
+test("確認後に競合してもGitHubの拒否を伝える", async () => {
+  const sha = "a".repeat(40);
+  await assert.rejects(uploadImageToGitHub(image, {...options,path:"image.png",expected_blob_sha:sha,fetchImpl:async(url,request)=>{
+    if (url.includes("/branches/")) return Response.json({name:options.branch});
+    if (request.method==="PUT") return new Response(null,{status:409});
+    return Response.json({type:"file",sha});
+  }}), /HTTP 409/);
+});

@@ -15,7 +15,13 @@ export function imageToMcpContent(image) {
 
 export async function imageMetadata(image) {
   const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", image.bytes)), b => b.toString(16).padStart(2, "0")).join("");
-  return { format: image.format, size_bytes: image.size_bytes, sha256 };
+  // Gitのblob IDはファイル内容とヘッダーのSHA-1。画像のSHA-256とは別物。
+  const header = new TextEncoder().encode(`blob ${image.bytes.length}\0`);
+  const blob = new Uint8Array(header.length + image.bytes.length);
+  blob.set(header);
+  blob.set(image.bytes, header.length);
+  const blob_sha = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1", blob)), b => b.toString(16).padStart(2, "0")).join("");
+  return { format: image.format, size_bytes: image.size_bytes, sha256, blob_sha };
 }
 
 export async function downloadGithubImage({ repo, path, ref }, env, {

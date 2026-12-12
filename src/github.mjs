@@ -14,16 +14,17 @@ export function validateImageLocation({ path, repo, allowedOwners = "" }) {
     throw new ImageBridgeError("Invalid image path");
 }
 
-export function validateDestination(image, { path, repo, branch, allowedOwners = "" }) {
+export function validateDestination(image, { path, repo, branch, allowedOwners = "", expected_blob_sha }) {
+  if (expected_blob_sha !== undefined && (typeof expected_blob_sha !== "string" || !/^[a-f0-9]{40}$/.test(expected_blob_sha))) throw new ImageBridgeError("Invalid expected blob SHA");
   validateImageLocation({ path, repo, allowedOwners });
   if (typeof branch !== "string" || !branch || branch.length > 200 || branch.startsWith("/") || branch.endsWith("/") || branch.includes("..") || branch.includes("//") || branch.includes("@{") || !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(branch)) throw new ImageBridgeError("Invalid GitHub branch or ref");
   const ext = extensions.get(path.split(".").pop().toLowerCase());
   if (image && ext !== image.format && !(ext === "png" && image.format === "apng")) throw new ImageBridgeError("Image format does not match the file extension");
 }
 
-export async function uploadImageToGitHub(image, { path, repo, branch, allowedOwners = "", token, fetchImpl = fetch }) {
+export async function uploadImageToGitHub(image, { path, repo, branch, allowedOwners = "", token, expected_blob_sha, fetchImpl = fetch }) {
   if (!token) throw new ImageBridgeError("GitHub token is not configured");
-  validateDestination(image, { path, repo, branch, allowedOwners });
+  validateDestination(image, { path, repo, branch, allowedOwners, expected_blob_sha });
   const url = `${API}/repos/${repo}/contents/${encodePath(path)}`;
   const headers = {
     "authorization": `Bearer ${token}`,
@@ -34,20 +35,28 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
   // ブランチが存在することを確認し、既定ブランチへのフォールバックを防ぐ。
   const branchCheck = await fetchImpl(`${API}/repos/${repo}/branches/${encodeURIComponent(branch)}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) });
   if (branchCheck.status !== 200) throw new ImageBridgeError(`GitHub branch check failed: HTTP ${branchCheck.status}`);
-  // ファイルは新規追加のみ。既存ファイルを上書きしない。
+  // SHAを指定した場合だけ既存ファイルの更新を許可する。
   const probe = await fetchImpl(url + "?ref=" + encodeURIComponent(branch), { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) });
-  if (probe.status === 200) throw new ImageBridgeError("Destination file already exists; refusing to overwrite");
-  if (probe.status !== 404) throw new ImageBridgeError(`GitHub destination check failed: HTTP ${probe.status}`);
+  if (probe.status === 200) {
+    if (expected_blob_sha === undefined) throw new ImageBridgeError("Destination file already exists; refusing to overwrite");
+    const existing = await probe.json();
+    if (existing.type !== "file" || existing.sha !== expected_blob_sha) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file");
+  } else if (probe.status === 404) {
+    if (expected_blob_sha !== undefined) throw new ImageBridgeError("Destination file does not exist; refusing to replace");
+  } else {
+    throw new ImageBridgeError(`GitHub destination check failed: HTTP ${probe.status}`);
+  }
   // 大きな画像でも引数の上限に達しないよう、分割してエンコードする。
   let binary = "";
   for (let i = 0; i < image.bytes.length; i += 8192) binary += String.fromCharCode(...image.bytes.subarray(i, i + 8192));
   const body = JSON.stringify({
-    message: `Add image: ${path}`,
+    message: `${expected_blob_sha === undefined ? "Add" : "Replace"} image: ${path}`,
     content: btoa(binary),
-    branch
+    branch,
+    ...(expected_blob_sha === undefined ? {} : { sha: expected_blob_sha })
   });
   const response = await fetchImpl(url, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "manual", signal: AbortSignal.timeout(15_000) });
-  if (response.status !== 201) throw new ImageBridgeError(`GitHub upload failed: HTTP ${response.status}`);
+  if (response.status !== (expected_blob_sha === undefined ? 201 : 200)) throw new ImageBridgeError(`GitHub upload failed: HTTP ${response.status}`);
   const result = await response.json();
   return { repo, branch, path, commit_sha: result.commit?.sha ?? null, blob_sha: result.content?.sha ?? null, size_bytes: image.size_bytes, sha256: image.sha256, format: image.format };
 }

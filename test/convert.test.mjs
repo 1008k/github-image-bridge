@@ -75,3 +75,21 @@ test("MCP変換スキーマは標準オプションの形式を受け付け、�
     assert.equal(transformSchema.safeParse({ ...args, ...options }).success, false);
   }
 });
+
+test("取得元refと保存先branchを分離し、置換SHAを変換設定に混入させない", async()=>{
+  const {calls,env,deps}=setup();
+  const sha="a".repeat(40);
+  await transformGithubImage(transformSchema.parse({...args,ref:"main",branch:"feature/replace",expected_blob_sha:sha}),env,deps);
+  assert.equal(calls[0][1].ref,"main");
+  assert.equal(calls.find(c=>c[0]==="upload")[1].branch,"feature/replace");
+  assert.equal(calls.find(c=>c[0]==="upload")[1].expected_blob_sha,sha);
+  assert.equal(calls.some(c=>c[0]==="transform"),false);
+});
+test("同じパスの変換は別ブランチまたは明示置換の場合のみ許可する",async()=>{
+  for(const extra of [{branch:"feature/other"},{expected_blob_sha:"a".repeat(40)}]){
+    const {env,deps}=setup();
+    await transformGithubImage({...args,path:"image.webp",...extra},env,deps);
+  }
+  const {env,deps}=setup();
+  await assert.rejects(transformGithubImage({...args,path:"image.webp"},env,deps),/different/);
+});
