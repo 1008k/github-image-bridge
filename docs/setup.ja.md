@@ -5,7 +5,7 @@
 ## 利用条件
 
 - GitHubアカウントとCloudflareアカウント（Workers、KV、Images、Rate Limiting Binding）。
-- Streamable HTTPとOAuthに対応するリモートMCPクライアント。添付ファイルからの追加には `openai/fileParams` が必要です。HTTPS URLからの追加は標準のMCPツール引数で利用できます。
+- Streamable HTTPとOAuthに対応するリモートMCPクライアント。添付ファイルからの追加には `openai/fileParams` が必要です。HTTPS URLからの追加は標準のMCPツール引数で利用できます。ローカル画像の直接転送にはバイナリをHTTPS PUTで送信できる実行環境が必要です。
 - CLIで導入する場合はGit、Node.js 22以降、npm。
 
 単一利用者向けのセルフホスト型サーバーで、利用量や機能によってCloudflareの[Workers](https://developers.cloudflare.com/workers/platform/pricing/)・[Images](https://developers.cloudflare.com/images/pricing/)などの料金が発生する場合があります。
@@ -41,10 +41,11 @@ Workerが未作成など、実際のURLを確定できない場合は推測せ�
 
 ## CLIでセットアップする
 
-配布元のソースを取得し、Cloudflareで認証します。フォークは不要です。
+[GitHub Releases](https://github.com/1008k/github-image-bridge/releases)で最新の正式リリースタグを確認し、そのバージョンのソースを取得してCloudflareで認証します。フォークは不要です。
 
 ```sh
-git clone https://github.com/1008k/github-image-bridge.git
+# X.Y.Zを公開済みのリリースタグに置き換える
+git clone --branch X.Y.Z https://github.com/1008k/github-image-bridge.git
 cd github-image-bridge
 npm ci
 npx cf auth login
@@ -120,7 +121,7 @@ npx cf auth whoami
 npm run deploy
 ```
 
-既存環境に新しいKVを作成しないでください。必要ならデプロイ前にローカル設定に既存KVのIDを指定します。更新後は既存OAuth KV・4つのSecretが維持されることを確認してください。従来の読み取り・書き込みスコープで認可したクライアントは再接続・再認可が必要です。接続キーとPATはそのまま利用できます。デプロイ後はMCPクライアントのツール一覧を更新し、必要なら再認証します。
+既存環境に新しいKVを作成しないでください。必要ならデプロイ前にローカル設定に既存KVのIDを指定します。更新後は既存OAuth KV・4つのSecretが維持されることを確認してください。従来の読み取り・書き込みスコープで認可したクライアントは再接続・再認可が必要です。接続キーとPATはそのまま利用できます。デプロイ後はMCPクライアントのツール定義を更新します。新しい引数が反映されない場合は、必要に応じて再接続・再登録し、既存の接続キーを使用してください。画像取得と利用する操作を作業ブランチで確認します。
 
 ## 手動セットアップ・復旧
 
@@ -147,12 +148,13 @@ APIから直接アップロードする場合、`workersDev: true` だけでは�
 
 ### GitHubへの画像追加
 
-MCPツール`upload_github_image`は`{file?, repo, branch, path}`を受け取ります。`file`は`openai/fileParams`による画像、`repo`は対象リポジトリ（例:`your-name/example`）、`branch`は既存の作業ブランチ、`path`は保存先の相対パスです。ブランチが存在しない場合は拒否し、保存先にファイルがある場合も既定では拒否します。
+MCPツール`upload_github_image`は`{file?, repo, branch, path}`を受け取ります。`file`は指定する場合に`openai/fileParams`で渡す画像情報（`file_id`と`download_url`が必須）、`repo`は対象リポジトリ（例:`your-name/example`）、`branch`は既存の作業ブランチ、`path`は保存先の相対パスです。ブランチが存在しない場合は拒否し、保存先にファイルがある場合も既定では拒否します。
 
-実行環境からローカルファイルをHTTPSで直接送信できる場合は、`file` を省略します。`upload_url`、`upload_token`、`method: "PUT"`、`expires_in: 300`、`max_bytes` が返るので、期限内にAuthorizationヘッダー `Bearer <upload_token>` を付けて画像バイナリをそのURLへPUTします。実行環境内の変数を利用し、トークンを表示・記録しないでください。
+実行環境からローカルファイルをHTTPSで直接送信できる場合は、`file` を省略します。`upload_url`、`upload_token`、`method: "PUT"`、`expires_in: 300`、`max_bytes` が返るので、期限内にAuthorizationヘッダー `Bearer <upload_token>` を付けて画像バイナリをそのURLへPUTします。以下はトレースを無効にしたPOSIXシェル（`set +x`）での例です。実行環境内の変数を利用し、認証ヘッダーはcurlのコマンド引数ではなく標準入力から渡します。トークンを表示・記録しないでください。
 
 ```sh
-curl --fail --request PUT --header "Authorization: Bearer $UPLOAD_TOKEN" --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
+printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
+  curl --disable --fail --request PUT --header @- --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
 ```
 
 保存先・変換・差し替え条件は署名で固定されます。PUTの応答にコミットSHAなどの通常の保存結果が返り、URL発行だけでは保存しません。期限切れなら再発行します。厳密な一回限りのトークンではありませんが、新規追加・blob SHA一致の制約は適用されます。競合後の差し替えを自動再試行しないでください。
@@ -161,7 +163,7 @@ curl --fail --request PUT --header "Authorization: Bearer $UPLOAD_TOKEN" --data-
 
 両追加ツールは任意の `transform` オブジェクトを受け付けます（変換ツールと同じ変換オプション、`format` 必須）。例：`path` を `assets/hero.webp`、`transform` を `{"format":"webp","width":1200,"quality":85}` に指定。Imagesが有効な場合、入力20MB・出力5MBが上限です。最終画像だけをコミットし、変換失敗時は保存しません。
 
-成功時はテキストとMCP標準の `structuredContent` を返します。
+MCP操作の成功時はテキストとMCP標準の `structuredContent` を返します。直接PUTは同じ保存結果をJSONで返します。
 
 PNG、WebP、JPEG（`.jpg` / `.jpeg`）、GIF、AVIF、APNG、ICO、ICNSに対応します。通常のアップロード・取得は最大5,000,000バイトで、形式変換は行いません。実際の形式と拡張子を合わせてください（APNGは`.apng`と`.png`の両方に対応）。
 
@@ -197,7 +199,7 @@ PNG、WebP、JPEG（`.jpg` / `.jpeg`）、GIF、AVIF、APNG、ICO、ICNSに対�
 
 利用可能な引数はMCPツール定義、各オプションの挙動は[Cloudflare Imagesの仕様](https://developers.cloudflare.com/images/optimization/binding/)を参照してください。省略時の既定値や変換固有の制約はCloudflareに従います。変換元は最大20MB、変換後および通常転送は最大5MBです。
 
-変換結果として保存先、コミットSHA、元サイズ、変換後サイズ、削減率などを返しますが、画像データは返さず、中間ファイルも永続保存しません。
+変換結果として保存先、コミットSHA、Git blob SHA、画像のSHA-256、元サイズ、変換後サイズ、削減率（容量が増えた場合は負の値）を返しますが、画像データは返さず、中間ファイルも永続保存しません。
 
 `cloudflare.config.ts` の `IMAGES` Bindingを使用します。CloudflareアカウントでImagesの変換が利用可能であることが必要です。AI背景除去を含め、利用量に応じて[料金](https://developers.cloudflare.com/images/pricing/)が発生する場合があります。
 
@@ -213,7 +215,11 @@ PNG、WebP、JPEG（`.jpg` / `.jpeg`）、GIF、AVIF、APNG、ICO、ICNSに対�
 | HTTP 400（接続先URL） | MCP URLとBASE URLのoriginが一致しているか |
 | 認証で失敗 | 接続キー、再接続 |
 | リポジトリ取得に失敗 | PATの有効期限、Resource owner、リポジトリ選択、Contents権限、Owner許可リスト |
-| 追加・変換が見えない | クライアントのツール更新、PAT設定、IMAGES Binding（変換時） |
+| ツールや新しい引数が見えない | クライアントのツール定義更新、必要なら再接続。デプロイ済みバージョン、IMAGES Binding（変換時） |
+| 書き込みが拒否される | PATのContents: Read and write、保存先ブランチ・パス |
+| 直接PUTがHTTP 401または認証期限切れ | 接続・保存先を確認して再発行。トークンをログに出さない |
+| 直接PUTがHTTP 429 | Retry-Afterに従い、必要なら認証を再発行 |
+| 保存先が既存またはblob SHA不一致 | 意図した差し替えか、保存先の現在のblob SHAを確認してから再試行 |
 | 再認証が必要 | OAuth KVのBinding、クライアントの接続状態 |
 
 認証情報や署名付きURLはログ、コマンド引数、リポジトリに記録せず、チャットへの貼り付けも避けてください。接続キーの受け渡しについては[AIエージェントに導入を依頼する](#aiエージェントによる導入)を参照してください。PATの権限は必要なリポジトリに限定してください。公開リポジトリはPATの選択範囲外でも読み取れる場合があるため、許可Ownerも限定してください。画像取得元URLはHTTPSに限定し、内部・ローカルホスト名、IPリテラル、リダイレクトなどを拒否しますが、DNS解決先の検証までは行いません。本サーバーを不特定多数向けに公開しないでください。

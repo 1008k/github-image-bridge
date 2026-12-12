@@ -44,9 +44,9 @@ Ask your AI assistant to convert to WebP or AVIF, resize, remove backgrounds wit
 
 Uploading and converting images does not require routing image binaries through the model's tool arguments or results. Image Bridge transfers and processes the bytes in the cloud and returns compact metadata, including commit SHA, blob SHA and SHA-256.
 
-In a Muse workflow, a 324,342-byte image would require 432,456 Base64 characters if passed as text to a GitHub API tool. Image Bridge instead accepts a file reference or URL and returns metadata. In another observed conversion, 262,878 bytes became 65,150 bytes without returning the image to the model. These examples do not measure token or cost savings, which depend on how the client handles tool data.
+In a Muse workflow, a 324,342-byte image would require 432,456 Base64 characters if passed as text to a GitHub API tool. Image Bridge instead accepts a file reference, a direct HTTPS URL or a binary HTTPS upload, and returns metadata. In another observed conversion, 262,878 bytes became 65,150 bytes without returning the image to the model. These examples do not measure token or cost savings, which depend on how the client handles tool data.
 
-For visual review, download the image normally. For verification, request metadata only to receive the size, format and SHA-256 without image content.
+For visual review, download the image normally. For verification, request metadata only to receive the size, format, Git blob SHA and SHA-256 without image content.
 
 ## What you can do
 
