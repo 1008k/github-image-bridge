@@ -15,21 +15,29 @@ function safeFileUrl(value) {
     throw new ImageBridgeError("Local or internal file addresses are not allowed");
   return u;
 }
-export async function readLimitedBytes(res, maxBytes = MAX_BYTES) {
+export async function readLimitedBytes(res, maxBytes = MAX_BYTES, signal) {
   const length = res.headers.get("content-length");
   if (length !== null && Number(length) > maxBytes) throw new ImageBridgeError("File exceeds the size limit");
   if (!res.body) throw new ImageBridgeError("File body is empty");
   const parts = []; let size = 0;
   const reader = res.body.getReader();
+  const abort = () => { void reader.cancel(signal.reason).catch(() => {}); };
+  signal?.addEventListener("abort", abort, { once: true });
   try {
+    signal?.throwIfAborted();
     while (true) {
       const { done, value } = await reader.read();
+      signal?.throwIfAborted();
       if (done) break;
       size += value.byteLength;
       if (size > maxBytes) throw new ImageBridgeError("File exceeds the size limit");
       parts.push(value);
     }
-  } finally { await reader.cancel().catch(() => {}); }
+  } finally {
+    signal?.removeEventListener("abort", abort);
+    // A stalled underlying source must not delay the abort response.
+    void reader.cancel().catch(() => {});
+  }
   const data = new Uint8Array(size); let offset = 0;
   for (const part of parts) { data.set(part, offset); offset += part.byteLength; }
   return data;
@@ -49,8 +57,8 @@ export async function readImage(value, { fetchImpl = fetch, maxBytes = MAX_BYTES
   return readImageBody(res, { maxBytes });
 }
 
-export async function readImageBody(res, { maxBytes = MAX_BYTES } = {}) {
-  const data = await readLimitedBytes(res, maxBytes);
+export async function readImageBody(res, { maxBytes = MAX_BYTES, signal } = {}) {
+  const data = await readLimitedBytes(res, maxBytes, signal);
   const size = data.length;
   const format = detectFormat(data);
   if (!format) throw new ImageBridgeError("Unsupported image format");

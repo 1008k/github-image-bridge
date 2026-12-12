@@ -25,9 +25,9 @@ MCPクライアントと指定のGitHubリポジトリの間で、利用者に�
 ## 3. 今回作るもの
 
 - リモートMCP向けOAuthサーバーと、接続キーによる本人確認・PATによるリポジトリの読み取りと書き込みを提供する。
-- MCPツール `upload_github_image` は `repo`、`branch`、`path` を必須入力とし、`file` は任意とする。省略時は既存のMCP認証を通じて5分間有効な直接PUT用URLと署名済みBearerトークンを返す。保存先・変換条件・差し替えSHAを署名で固定し、接続キー・PAT・origin変更時は失効する。URLに認証情報は含めない。PUT時に期限・署名・レート制限・サイズ・現行の保存先制約を検証し、既存の保存処理を利用する。新規Bindingや中間ストレージは追加しない。厳密な一回限りの使用は保証せず、既存の新規追加・SHA競合防止を適用する。
+- MCPツール `upload_github_image` は `repo`、`branch`、`path` を必須入力とし、`file` は任意とする。省略時は既存のMCP認証を通じて5分間有効な直接PUT用URLと署名済みBearerトークンを返す。保存先・変換条件・差し替えSHAを署名で固定し、接続キー・PAT・origin変更時は失効する。URLに認証情報は含めない。PUT時に期限・署名・レート制限・サイズ・現行の保存先制約を検証し、受信中に認証期限に達した場合は読み取りを中断し、保存しない。既存の保存処理を利用する。新規Bindingや中間ストレージは追加しない。厳密な一回限りの使用は保証せず、既存の新規追加・SHA競合防止を適用する。
 - `upload_github_image` の `file` 指定時は `openai/fileParams` に従い、`file_id` と `download_url` を必須とする。`import_github_image` は `url`、`repo`、`branch`、`path` を必須とし、信頼できる直接取得可能なHTTPS画像URLを受け取る。添付入力・URL入力・直接PUTは画像のシグネチャ・サイズ・転送先検証と保存処理を共用する。URLに対する追加認証ヘッダーは受け付けず、GitHubのPATもURL取得には送信しない。Images Bindingがある場合、両ツールは任意の `transform`（既存変換と同じ形式・オプション）を受け付け、取得後に変換して最終画像だけを保存する。変換失敗時は保存しない。
-- 許可されたOwner・実在するブランチへの保存のみ受け付ける。書き込みツールは既定で新規追加とし、明示的な差し替え依頼がある場合のみ保存先の現在のGit blob SHAを `expected_blob_sha` に指定して更新する。未作成・SHA不一致・通常ファイル以外は拒否し、GitHub Contents APIにもSHAを渡して競合を防ぐ。
+- 許可されたOwner・実在するブランチへの保存のみ受け付ける。書き込みツールは既定で新規追加とし、明示的な差し替え依頼がある場合のみ保存先の現在のGit blob SHAを `expected_blob_sha` に指定して更新する。差し替え時はGit Trees APIで保存先の実体とファイルモードを確認する。未作成・SHA不一致・通常ファイル以外は拒否し、GitHub Contents APIにもSHAを渡して競合を防ぐ。
 - リポジトリと権限を限定したFine-grained PATを利用し、SHA-256などの転送結果をMCPの `structuredContent` とテキストで返す。取得画像は標準 `image` コンテンツを維持する。
 - MCPツール `download_github_image` は `repo`、`path`、任意の `ref` を入力とし、GitHub Contents Raw APIから画像を取得してMCP `image`コンテンツを返す。`ref` 省略時はデフォルトブランチを使う。実データのSHA-256とGit blob SHAを返し、`metadata_only: true` の場合は画像コンテンツを返さない。
 - MCPツール `transform_github_image` は `repo`、`path`、`ref`、`output_path`、`format` を必須入力とする。任意の出力・画像変換オプション（リサイズ、背景除去、余白除去、回転、色調整など）をCloudflare Images Bindingへ渡し、既存ブランチへ保存する。取得元の `ref` と保存先の任意の `branch` を分離し、省略時は従来どおり `ref` を保存先とする。元画像は明示的なSHA指定による同一パスの差し替えを除いて保持する。

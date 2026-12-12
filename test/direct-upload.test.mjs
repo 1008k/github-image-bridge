@@ -103,3 +103,21 @@ test("受信中に期限切れになった場合は保存しない", async () =>
   assert.equal(res.status, 400);
   assert.match((await res.json()).error, /expired/);
 });
+
+test("受信が停止しても認証期限に達したら中断する", { timeout: 2000 }, async () => {
+  const grant = await prepareUpload(destination, env, now);
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(png); },
+    cancel() { cancelled = true; }
+  });
+  const keepAlive = setInterval(() => {}, 100);
+  try {
+    const res = await handleDirectUpload(request(grant, body, { duplex: "half" }), env, {
+      ...deps, now: () => now + 299_950
+    });
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /expired/);
+    assert.equal(cancelled, true);
+  } finally { clearInterval(keepAlive); }
+});

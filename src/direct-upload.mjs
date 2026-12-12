@@ -59,9 +59,17 @@ export async function handleDirectUpload(req, env, { now = Date.now, upload } = 
     if (!success) return reply({ error: "Upload rate limit exceeded" }, 429, { "retry-after": "60" });
     const result = await uploadGithubImage(grant.destination, env, {
       read: async (_, options) => {
-        const image = await readImageBody(req, options);
-        if (Math.floor(now() / 1000) >= grant.expires) throw new ImageBridgeError("Upload authorization expired");
-        return image;
+        const remaining = grant.expires * 1000 - now();
+        if (remaining <= 0) throw new ImageBridgeError("Upload authorization expired");
+        const signal = AbortSignal.timeout(remaining);
+        try {
+          const image = await readImageBody(req, { ...options, signal });
+          if (signal.aborted || now() >= grant.expires * 1000) throw new ImageBridgeError("Upload authorization expired");
+          return image;
+        } catch (error) {
+          if (signal.aborted) throw new ImageBridgeError("Upload authorization expired");
+          throw error;
+        }
       },
       ...(upload ? { upload } : {})
     });

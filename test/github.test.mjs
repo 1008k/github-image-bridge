@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { validateDestination, uploadImageToGitHub, githubToken } from "../src/github.mjs";
 
 const image = { bytes: new Uint8Array([137,80,78,71,13,10,26,10]), size_bytes: 8, sha256: "abc", format: "png" };
+const rootTree = "1".repeat(40);
+const branchInfo = { name: "feature-image", commit: { commit: { tree: { sha: rootTree } } } };
 const options = { allowedOwners: "example-owner", repo: "example-owner/images", branch: "feature-image", token: "placeholder" };
 
 test("保存先が未作成なら画像を追加する", async () => {
@@ -78,7 +80,8 @@ test("明示された現在のblob SHAで画像を更新し、GitHubにもSHAを
   const calls = [];
   const result = await uploadImageToGitHub(image, { ...options, path: "image.png", expected_blob_sha: sha, fetchImpl: async (url, request) => {
     calls.push(request);
-    if (url.includes("/branches/")) return Response.json({name: options.branch});
+    if (url.includes("/branches/")) return Response.json(branchInfo);
+    if (url.endsWith("/git/trees/" + rootTree)) return Response.json({ tree: [{ path: "image.png", type: "blob", mode: "100644", sha }] });
     if (request.method === "PUT") {
       assert.equal(JSON.parse(request.body).sha, sha);
       assert.equal(JSON.parse(request.body).branch, options.branch);
@@ -87,7 +90,7 @@ test("明示された現在のblob SHAで画像を更新し、GitHubにもSHAを
     return Response.json({type:"file",sha});
   }});
   assert.equal(result.blob_sha, "new");
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
 });
 
 test("不正SHA・競合・未作成・通常ファイル以外では更新しない", async () => {
@@ -107,8 +110,53 @@ test("不正SHA・競合・未作成・通常ファイル以外では更新し�
 test("確認後に競合してもGitHubの拒否を伝える", async () => {
   const sha = "a".repeat(40);
   await assert.rejects(uploadImageToGitHub(image, {...options,path:"image.png",expected_blob_sha:sha,fetchImpl:async(url,request)=>{
-    if (url.includes("/branches/")) return Response.json({name:options.branch});
+    if (url.includes("/branches/")) return Response.json(branchInfo);
+    if (url.endsWith("/git/trees/" + rootTree)) return Response.json({ tree: [{ path: "image.png", type: "blob", mode: "100644", sha }] });
     if (request.method==="PUT") return new Response(null,{status:409});
     return Response.json({type:"file",sha});
   }}), /HTTP 409/);
+});
+
+test("差し替え先の実体をツリーで確認し、特殊ファイルや不完全な応答を拒否する", async () => {
+  const sha = "a".repeat(40);
+  const dirSha = "2".repeat(40);
+  const regular = { path: "image.png", type: "blob", mode: "100644", sha };
+  for (const entry of [
+    { ...regular, mode: "120000" },
+    { ...regular, mode: "160000", type: "commit" },
+    { ...regular, mode: "040000", type: "tree" },
+    { ...regular, sha: "b".repeat(40) },
+    null
+  ]) {
+    await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", expected_blob_sha: sha, fetchImpl: async (url, request) => {
+      assert.notEqual(request.method, "PUT");
+      if (url.includes("/branches/")) return Response.json(branchInfo);
+      if (url.includes("/git/trees/")) return Response.json({ tree: entry ? [entry] : [] });
+      return Response.json({ type: "file", sha });
+    } }), /SHA|regular file/);
+  }
+  for (const tree of [{ truncated: true, tree: [regular] }, {}]) {
+    await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", expected_blob_sha: sha, fetchImpl: async (url, request) => {
+      assert.notEqual(request.method, "PUT");
+      if (url.includes("/branches/")) return Response.json(branchInfo);
+      if (url.includes("/git/trees/")) return Response.json(tree);
+      return Response.json({ type: "file", sha });
+    } }), /Incomplete/);
+  }
+  for (const mode of ["040000", "120000"]) {
+    let saved = false;
+    const operation = uploadImageToGitHub(image, { ...options, path: "assets/image.png", expected_blob_sha: sha, fetchImpl: async (url, request) => {
+      if (url.includes("/branches/")) return Response.json(branchInfo);
+      if (url.endsWith("/git/trees/" + rootTree)) return Response.json({ tree: [{ path: "assets", type: mode === "040000" ? "tree" : "blob", mode, sha: dirSha }] });
+      if (url.endsWith("/git/trees/" + dirSha)) return Response.json({ tree: [regular] });
+      if (request.method === "PUT") {
+        saved = true;
+        return Response.json({content:{sha:"new"}}, {status:200});
+      }
+      return Response.json({type:"file",sha});
+    } });
+    if (mode === "040000") await operation;
+    else await assert.rejects(operation, /regular directory/);
+    assert.equal(saved, mode === "040000");
+  }
 });

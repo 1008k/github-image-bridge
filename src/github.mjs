@@ -22,6 +22,25 @@ export function validateDestination(image, { path, repo, branch, allowedOwners =
   if (image && ext !== image.format && !(ext === "png" && image.format === "apng")) throw new ImageBridgeError("Image format does not match the file extension");
 }
 
+// Contents API can dereference symlinks and report submodules as files.
+async function verifyReplacementTree({ repo, path, treeSha, expectedBlobSha, headers, fetchImpl }) {
+  const parts = path.split("/");
+  for (let i = 0; i < parts.length; i++) {
+    if (!/^[a-f0-9]{40}$/.test(treeSha ?? "")) throw new ImageBridgeError("Invalid GitHub destination tree");
+    const response = await fetchImpl(`${API}/repos/${repo}/git/trees/${treeSha}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+    if (response.status !== 200) throw new ImageBridgeError(`GitHub tree check failed: HTTP ${response.status}`);
+    const tree = await response.json();
+    if (tree.truncated || !Array.isArray(tree.tree)) throw new ImageBridgeError("Incomplete GitHub destination tree");
+    const entry = tree.tree.find(item => item.path === parts[i]);
+    if (i === parts.length - 1) {
+      if (entry?.type !== "blob" || !["100644", "100755"].includes(entry.mode) || entry.sha !== expectedBlobSha) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file");
+    } else {
+      if (entry?.type !== "tree" || entry.mode !== "040000") throw new ImageBridgeError("Destination path is not a regular directory");
+      treeSha = entry.sha;
+    }
+  }
+}
+
 export async function uploadImageToGitHub(image, { path, repo, branch, allowedOwners = "", token, expected_blob_sha, fetchImpl = fetch }) {
   if (!token) throw new ImageBridgeError("GitHub token is not configured");
   validateDestination(image, { path, repo, branch, allowedOwners, expected_blob_sha });
@@ -41,6 +60,8 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
     if (expected_blob_sha === undefined) throw new ImageBridgeError("Destination file already exists; refusing to overwrite");
     const existing = await probe.json();
     if (existing.type !== "file" || existing.sha !== expected_blob_sha) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file");
+    const branchInfo = await branchCheck.json();
+    await verifyReplacementTree({ repo, path, treeSha: branchInfo.commit?.commit?.tree?.sha, expectedBlobSha: expected_blob_sha, headers, fetchImpl });
   } else if (probe.status === 404) {
     if (expected_blob_sha !== undefined) throw new ImageBridgeError("Destination file does not exist; refusing to replace");
   } else {
