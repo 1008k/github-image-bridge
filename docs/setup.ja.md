@@ -8,7 +8,7 @@
 - Streamable HTTPとOAuthに対応するリモートMCPクライアント。添付ファイルからの追加には `openai/fileParams` が必要です。HTTPS URLからの追加は標準のMCPツール引数で利用できます。
 - CLIで導入する場合はGit、Node.js 22以降、npm。
 
-利用者自身のCloudflare環境で運用します。利用量や機能によってCloudflareの[Workers](https://developers.cloudflare.com/workers/platform/pricing/)・[Images](https://developers.cloudflare.com/images/pricing/)などの料金が発生する場合があります。
+単一利用者向けのセルフホスト型サーバーで、利用量や機能によってCloudflareの[Workers](https://developers.cloudflare.com/workers/platform/pricing/)・[Images](https://developers.cloudflare.com/images/pricing/)などの料金が発生する場合があります。
 
 ## AIエージェントによる導入
 
@@ -26,7 +26,7 @@
 - 安全な経路がない場合は、利用者が[接続キーの条件](#workersのvariablesとsecretsを設定する)を満たすキーを安全な方法で生成・保存し、安全なローカルSecretファイルまたは既存WorkerのCloudflare Dashboardで設定する方法を案内してください。PATも安全な入力経路がない場合は利用者が直接登録します。
 - 接続キーを通常のチャットで受け渡すことは推奨しません。ほかの方法が利用できず、利用者が履歴への残存や第三者アクセスのリスクを理解して明示的に希望する場合に限り、非共有の会話で受け渡す選択肢があります。PATやCloudflareの認証情報はチャットで要求しないでください。接続キーが漏えいした可能性がある場合は変更してください。
 
-導入完了時は、MCP接続先URL（`/mcp`まで）、接続キーの保存先または利用者が設定したキーを使う旨、接続手順、未完了の設定や確認事項を伝えてください。既存サーバーへの接続だけならキーの生成・変更は不要です。
+導入完了時は、MCP接続先URL（`/mcp`まで）、接続キーの保存先または利用者が設定したキーを使う旨、接続手順、未完了の設定や確認事項を伝えてください。
 
 ## CLIでセットアップする
 
@@ -79,9 +79,7 @@ cfがOAuth用KVを作成し、Images・Rate Limit Bindingを設定します。�
 
 既存サーバーへの初回接続、別のMCPクライアントへの追加、再接続は同じ手順です。必要なのはWorkerの公開URLと、そのWorkerに設定した接続キー（`MCP_ACCESS_SECRET`）です。GitHub PATはクライアントに登録しません。
 
-リモートMCP（Streamable HTTP）とOAuthに対応するクライアントを利用してください。AIエージェントに登録を依頼する場合も、接続キーは認可画面で利用者が入力してください。既存サーバーの再デプロイや接続キーの再発行は不要です。
-
-Cloudflare側で設定を保存・反映してから接続します。
+AIエージェントに登録を依頼する場合も、接続キーは認可画面で利用者が入力してください。既存サーバーへの接続だけなら再デプロイやキーの生成・変更は不要です。Cloudflare側の設定を反映してから接続します。
 
 - 公開URLの `/health` が `ok` を返すことを確認します。
 - MCPクライアントに公開URL + `/mcp` を登録し、認可画面で接続キーを入力し、権限を確認して接続します。入力が誤っていた場合は同じ画面で再入力できます。認可画面はブラウザーの言語設定に応じて日本語または英語で表示されます。
@@ -130,9 +128,9 @@ MCPツール`upload_github_image`は`{file, repo, branch, path}`を受け取り�
 
 両追加ツールは任意の `transform` オブジェクトを受け付けます（変換ツールと同じ変換オプション、`format` 必須）。例：`path` を `assets/hero.webp`、`transform` を `{"format":"webp","width":1200,"quality":85}` に指定。Imagesが有効な場合、入力20MB・出力5MBが上限です。最終画像だけをコミットし、変換失敗時は保存しません。
 
-成功時は既存のテキストに加えてMCP標準の `structuredContent` を返します。画像取得では標準の `image` コンテンツも維持します。
+成功時はテキストとMCP標準の `structuredContent` を返します。
 
-PNG、WebP、JPEG（`.jpg` / `.jpeg`）、GIF、AVIF、APNG、ICO、ICNSに対応します。通常のアップロード・取得では形式変換を行いません。実際の形式と保存先の拡張子を合わせてください。APNGは`.apng`と`.png`の両方で保存できます。最大5,000,000バイトです。
+PNG、WebP、JPEG（`.jpg` / `.jpeg`）、GIF、AVIF、APNG、ICO、ICNSに対応します。通常のアップロード・取得は最大5,000,000バイトで、形式変換は行いません。実際の形式と拡張子を合わせてください（APNGは`.apng`と`.png`の両方に対応）。
 
 ### GitHub画像取得
 
@@ -165,7 +163,7 @@ PNG、WebP、JPEG（`.jpg` / `.jpeg`）、GIF、AVIF、APNG、ICO、ICNSに対�
 
 利用可能な引数はMCPツール定義、各オプションの挙動は[Cloudflare Imagesの仕様](https://developers.cloudflare.com/images/optimization/binding/)を参照してください。省略時の既定値や変換固有の制約はCloudflareに従います。変換元は最大20MB、変換後および通常転送は最大5MBです。
 
-変換結果は保存先、コミットSHA、元サイズ、変換後サイズ、削減率などを返します。画像データはクライアントへ返さず、中間ファイルも永続保存しません。
+変換結果として保存先、コミットSHA、元サイズ、変換後サイズ、削減率などを返しますが、画像データは返さず、中間ファイルも永続保存しません。
 
 `cloudflare.config.ts` の `IMAGES` Bindingを使用します。CloudflareアカウントでImagesの変換が利用可能であることが必要です。AI背景除去を含め、利用量に応じて[料金](https://developers.cloudflare.com/images/pricing/)が発生する場合があります。
 

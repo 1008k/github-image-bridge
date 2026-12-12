@@ -38,13 +38,13 @@ Optional conversion before saving commits only the final asset. Originals are pr
 
 ## Powered by Cloudflare Images
 
-Use Cloudflare Images to convert to WebP or AVIF, resize, remove backgrounds with AI, crop, adjust colors and more. Ask your AI assistant to optimize images and save the results directly to GitHub, without opening a separate image converter. You can also optimize images as you add them to your repository.
+Ask your AI assistant to convert to WebP or AVIF, resize, remove backgrounds with AI, crop, adjust colors and more using Cloudflare Images. Optimize images as you add them and save the results directly to GitHub.
 
 ## Move images, not tokens
 
 Uploading and converting images does not require routing image binaries through the model's tool arguments or results. Image Bridge transfers and processes the bytes in the cloud and returns compact metadata, including commit SHA, blob SHA and SHA-256.
 
-In a Muse workflow, a 324,342-byte image would require 432,456 Base64 characters if passed as text to a GitHub API tool. Image Bridge instead accepts a file reference or URL and returns metadata. In another observed conversion, 262,878 bytes became 65,150 bytes without returning the image to the model. These are workflow examples, not measured token or cost savings; actual savings depend on how the client handles tool data.
+In a Muse workflow, a 324,342-byte image would require 432,456 Base64 characters if passed as text to a GitHub API tool. Image Bridge instead accepts a file reference or URL and returns metadata. In another observed conversion, 262,878 bytes became 65,150 bytes without returning the image to the model. These examples do not measure token or cost savings, which depend on how the client handles tool data.
 
 For visual review, download the image normally. For verification, request metadata only to receive the size, format and SHA-256 without image content.
 
@@ -58,7 +58,9 @@ For visual review, download the image normally. For verification, request metada
 | Prepare transparent assets | "Remove the background from `assets/product.jpg` and save a transparent PNG as `assets/product.png` on the existing `feature/design` branch." |
 | Import an image from the web | "Save the image at this trusted direct HTTPS URL to `assets/reference.png` on my existing working branch." |
 
-Use your actual repository, branch and image paths in these example prompts. Image creation and visual review depend on your AI client. These are just a few examples. Image Bridge supports a broad range of Cloudflare Images transformation options. See the [Cloudflare Images transformation options](https://developers.cloudflare.com/images/optimization/features/) and the MCP tool schema for details. Compositing and watermark overlays are not supported.
+Use your actual repository, branch and image paths in these example prompts. Image creation and visual review depend on your AI client.
+
+Image Bridge supports a broad range of Cloudflare Images transformation options, but not compositing or watermark overlays. See the [Cloudflare Images transformation options](https://developers.cloudflare.com/images/optimization/features/) and the MCP tool schema for details.
 
 ## A word from an AI agent
 
@@ -87,7 +89,7 @@ Custom MCP availability may depend on the plan, region or account settings. As o
 
 ## Setup
 
-You need your own GitHub and Cloudflare accounts. You can get started with the free plans of both services. Ask an AI agent to help with installation or set it up yourself using the official Cloudflare CLI.
+You need your own GitHub and Cloudflare accounts, both of which can be on free plans.
 
 ### Ask an AI agent
 
