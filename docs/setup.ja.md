@@ -101,10 +101,20 @@ AIエージェントに登録を依頼する場合も、接続キーは認可画
 
 ## 更新・運用
 
+[GitHub Releases](https://github.com/1008k/github-image-bridge/releases)で新しいバージョンが公開されても、Cloudflare上のWorkerは自動更新されません。GitHubの **Watch → Custom → Releases** でリリース通知を受け取れます。更新前にリリースノートを確認してください。
+
+AIエージェントに更新を依頼する場合：
+
+> https://github.com/1008k/github-image-bridge/blob/main/docs/setup.ja.md#更新運用 に従って、既存のGitHub Image Bridgeを最新の正式リリースに更新してください。設定・Secret・OAuth KVは保持してください。
+
+API経由で導入した場合は、最新の正式リリースの成果物を使い、[API経由のデプロイ](#api経由のデプロイ)に従って更新します。CLIで導入した場合は以下の手順を使用します。
+
 初回に取得した作業ディレクトリで更新します。デプロイ前に対象アカウント・Worker名・既存KVのIDを確認し、別名で導入した場合はローカル設定を保持してください。
 
 ```sh
-git pull --ff-only
+git fetch --tags
+# vX.Y.Zを公開済みのリリースタグに置き換える
+git switch --detach vX.Y.Z
 npm ci
 npx cf auth whoami
 npm run deploy

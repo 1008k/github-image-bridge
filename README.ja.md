@@ -97,7 +97,7 @@ Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付
 
 ### 自分で導入する
 
-[セットアップガイド](docs/setup.ja.md) に従い、公式Cloudflare CLIでデプロイし、MCPクライアントに接続します。既存サーバーへの接続や更新も同ガイドを参照してください。
+[セットアップガイド](docs/setup.ja.md) に従い、公式Cloudflare CLIでデプロイし、MCPクライアントに接続します。Cloudflare上のWorkerは自動更新されません。[更新手順](docs/setup.ja.md#更新運用)を参照してください。
 
 ## ツール
 

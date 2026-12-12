@@ -99,10 +99,20 @@ See the [release notes](https://github.com/1008k/github-image-bridge/releases) f
 
 ## Updating
 
+New [GitHub releases](https://github.com/1008k/github-image-bridge/releases) do not automatically update your deployed Worker. To receive release notifications, select **Watch → Custom → Releases** on GitHub. Read the release notes before updating.
+
+To ask an AI agent to update an existing deployment:
+
+> Follow https://github.com/1008k/github-image-bridge/blob/main/docs/setup.md#updating to update my existing GitHub Image Bridge Worker to the latest stable release. Preserve its settings, secrets and OAuth KV.
+
+For a deployment installed through the API, follow [direct API deployment](#direct-api-deployment) using the latest stable release assets. For CLI installations, use the steps below.
+
 From the original checkout, confirm the account, Worker name and existing KV namespace ID before deployment. Preserve local configuration for renamed instances.
 
 ```sh
-git pull --ff-only
+git fetch --tags
+# Replace vX.Y.Z with the published release tag.
+git switch --detach vX.Y.Z
 npm ci
 npx cf auth whoami
 npm run deploy

@@ -97,7 +97,7 @@ You need your own GitHub and Cloudflare accounts, both of which can be on free p
 
 ### Install yourself
 
-Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare CLI and connect your MCP client. The guide also covers existing servers and updates.
+Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare CLI and connect your MCP client. Existing deployments are not updated automatically. See [updating your deployment](docs/setup.md#updating).
 
 ## Tools
 
