@@ -80,7 +80,7 @@ Use the Worker HTTPS URL and its connection key (`MCP_ACCESS_SECRET`), not the G
 1. After configuration is applied, verify that `/health` returns `ok`.
 2. Register the Worker URL with `/mcp` appended in a Streamable HTTP and OAuth capable MCP client.
 3. Enter the connection key on the authorization page. The page supports English and Japanese and allows retrying an incorrect key.
-4. Authorize `mcp:read`; also grant `mcp:write` for uploads and transformations.
+4. Authorize access to GitHub Image Bridge (`mcp:access`). GitHub read/write permissions follow the PAT; write tools may be listed even with a read-only PAT, but GitHub rejects writes.
 
 Start with a download, then test URL imports, file uploads (if supported), and transformations on an existing working branch. Do not redeploy, generate or rotate a key just to add or reconnect a client.
 
@@ -97,7 +97,7 @@ npx cf auth whoami
 npm run deploy
 ```
 
-Do not provision a replacement KV for an existing instance. If necessary, set its existing namespace ID in the local configuration before deploying. After updating, verify that the OAuth KV, four secrets and authorization are retained. Refresh the MCP tool list and reauthorize if necessary.
+Do not provision a replacement KV for an existing instance. If necessary, set its existing namespace ID in the local configuration before deploying. After updating, verify that the OAuth KV and four secrets are retained. Clients authorized with the former read/write scopes must reconnect and authorize again; the existing connection key and PAT can be reused. Refresh the MCP tool list and reauthorize if necessary.
 
 ## Manual setup and recovery
 
@@ -171,7 +171,7 @@ See the tool schema and [Cloudflare Images binding documentation](https://develo
 | HTTP 400 (server URL) | MCP URL origin matches MCP_BASE_URL |
 | Authorization failure | Connection key and client reauthorization |
 | Repository access failure | PAT expiration, resource owner, repository selection, Contents permission and allowed owners |
-| Missing write tools | OAuth write scope, Images binding and client tool refresh |
+| Missing write tools | Client tool refresh, PAT configuration and Images binding (for transforms) |
 | Reauthorization required | OAuth KV binding and client connection state |
 
 Restrict PAT permissions and never record credentials or signed URLs in logs, command arguments, repositories or chat. Public GitHub repositories may be readable outside the PAT's selected repository list, so restrict allowed owners as well. Image download URLs must use HTTPS; local/internal hostnames, IP literals and redirects are rejected, but resolved DNS addresses are not validated. Do not operate this server as a public multi-user service.

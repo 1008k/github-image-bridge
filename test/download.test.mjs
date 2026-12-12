@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { downloadGithubImage, imageToMcpContent, imageMetadata } from "../src/download.mjs";
 
-const env = { GITHUB_ALLOWED_OWNERS: "example-owner", GITHUB_TOKEN: "github_pat_test", MCP_CAN_WRITE: true };
+const env = { GITHUB_ALLOWED_OWNERS: "example-owner", GITHUB_TOKEN: "github_pat_test" };
 const input = { repo: "example-owner/images", path: "assets/icon@2x.png" };
 const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]);
 

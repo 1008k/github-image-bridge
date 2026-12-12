@@ -11,7 +11,6 @@ export const conversionFormats = ["webp", "avif", "jpeg", "png", "gif"];
 export async function transformGithubImage({ repo, path, ref, output_path, format, quality, anim, ...transformOptions }, env, {
   download = downloadGithubImage, upload = uploadImageToGitHub
 } = {}) {
-  if (env.MCP_CAN_WRITE !== true) throw new ImageBridgeError("Write permission is required");
   if (!env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
   const allowedOwners = env.GITHUB_ALLOWED_OWNERS || "";
   validateDestination(null, { repo, path, branch: ref, allowedOwners });

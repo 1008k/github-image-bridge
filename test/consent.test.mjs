@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { consentLanguage, consentHtml, consentHandler as defaultHandler } from "../src/consent.mjs";
 
-const info = {clientName:"Example <client>",clientDomain:null,redirectHost:"example.test",redirectIsLoopback:false,scope:["mcp:read","mcp:write","offline_access"]};
+const info = {clientName:"Example <client>",clientDomain:null,redirectHost:"example.test",redirectIsLoopback:false,scope:["mcp:access","offline_access"]};
 const secret = "A1!z+&%#".repeat(5);
-const request = (key, scopes = ["mcp:read"], decision = "approve") => new Request("https://bridge.example.test/authorize", {
+const request = (key, scopes = ["mcp:access"], decision = "approve") => new Request("https://bridge.example.test/authorize", {
   method:"POST",headers:{"accept-language":"ja-JP"},body:new URLSearchParams([["handle","old"],["decision",decision],["access_secret",key],...scopes.map(s=>["scope",s])])
 });
 function setup({limited=false,invalidHandle=false}={}) {
@@ -27,11 +27,11 @@ test("ブラウザーの言語設定に従い日英表示する",()=>{
   assert.equal(consentLanguage(request(secret)),"ja");
   assert.equal(consentLanguage(new Request("https://example.test",{headers:{"accept-language":"en;q=0.8,ja;q=0.4"}})),"en");
   assert.equal(consentLanguage(new Request("https://example.test")),"en");
-  const html=consentHtml(info,"handle","ja",{selected:["mcp:read"]});
+  const html=consentHtml(info,"handle","ja",{selected:["mcp:access"]});
   assert.match(html,/接続キー/);
   assert.match(html,/Example &#60;client&#62;/);
-  assert.match(html,/name="scope" value="mcp:read"/);
-  assert.doesNotMatch(html,/value="mcp:write" checked/);
+  assert.match(html,/name="scope" value="mcp:access"/);
+  assert.doesNotMatch(html,/value="offline_access" checked/);
   assert.match(consentHtml(info,"handle","en"),/Connection key/);
 });
 test("誤入力時は新しい同意ハンドルと選択状態を返し認可しない",async()=>{
@@ -43,7 +43,7 @@ test("誤入力時は新しい同意ハンドルと選択状態を返し認可�
   const html=await res.text();
   assert.match(html,/value="new"/);
   assert.match(html,/接続キーが正しくありません/);
-  assert.doesNotMatch(html,/value="mcp:write" checked/);
+  assert.doesNotMatch(html,/value="offline_access" checked/);
   assert.ok(!html.includes(secret)&&!html.includes("b".repeat(64)));
   assert.deepEqual(calls,[["approve","old",undefined]]);
 });
@@ -51,9 +51,9 @@ test("正しいキーと必須権限が揃う場合のみ認可を完了する",
   const {env,calls}=setup();
   const res=await defaultHandler.fetch(request(secret),env);
   assert.equal(res.status,302);
-  assert.deepEqual(calls[0][2],{scope:["mcp:read"]});
+  assert.deepEqual(calls[0][2],{scope:["mcp:access"]});
   assert.equal(calls[1][0],"complete");
-  assert.deepEqual(calls[1][1].scope,["mcp:read"]);
+  assert.deepEqual(calls[1][1].scope,["mcp:access"]);
   assert.ok(!JSON.stringify(calls[1]).includes(secret));
 });
 test("試行制限・必須権限不足・不正ハンドルでは認可しない",async()=>{
@@ -71,4 +71,11 @@ test("キャンセルにはキー入力が不要",async()=>{
   const {env,calls}=setup();
   assert.equal((await defaultHandler.fetch(request("",[],"deny"),env)).status,302);
   assert.deepEqual(calls,[]);
+});
+
+test("旧スコープをフォームに追加しても認可に含めない",async()=>{
+  const {env,calls}=setup();
+  const res=await defaultHandler.fetch(request(secret,["mcp:access","mcp:read","mcp:write","offline_access"]),env);
+  assert.equal(res.status,302);
+  assert.deepEqual(calls[1][1].scope,["mcp:access","offline_access"]);
 });

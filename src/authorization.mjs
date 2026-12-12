@@ -20,12 +20,12 @@ export async function verifyAccessSecret(input, secret) {
 
 export async function authVersion(env) {
   if (!validAccessSecret(env.MCP_ACCESS_SECRET)) return null;
-  return Array.from(await digest("image-bridge-auth-v1:" + env.MCP_ACCESS_SECRET), b => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(await digest("image-bridge-auth-v2:" + env.MCP_ACCESS_SECRET), b => b.toString(16).padStart(2, "0")).join("");
 }
 
 export async function canAccessMcp(ctx, env = {}) {
   const version = await authVersion(env);
-  return Boolean(version && ctx.props?.authVersion === version && ctx.auth?.scope?.includes("mcp:read") === true);
+  return Boolean(version && ctx.props?.authVersion === version && ctx.auth?.scope?.includes("mcp:access") === true);
 }
 
 export function serverOrigin(env) {

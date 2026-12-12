@@ -6,18 +6,18 @@ export const messages = {
     title: "接続を許可しますか？", client: "クライアント", unknown: "未確認のクライアント", redirect: "リダイレクト先",
     loopback: "認可結果はこのコンピューター上のアプリに送信されます。",
     key: "接続キー", hint: "このGitHub Image Bridgeに設定した接続キー（MCP_ACCESS_SECRET）を入力してください。GitHubのPATではありません。",
-    scopes: "アクセス権限", read: "GitHubの画像を取得する（必須）", write: "GitHubの画像を追加・変換する", offline: "再接続せずに利用を続ける",
+    scopes: "アクセス権限", access: "GitHub Image Bridgeを利用する（GitHubの操作権限はPATに従います）", offline: "再接続せずに利用を続ける",
     connect: "接続する", cancel: "キャンセル", invalid: "接続キーが正しくありません。確認して再入力してください。",
-    limited: "認証試行が多すぎます。時間をおいて再試行してください。", required: "画像の取得権限は必須です。",
+    limited: "認証試行が多すぎます。時間をおいて再試行してください。", required: "アクセス権限は必須です。",
     restart: "接続をやり直してください。", error: "OAuthリクエストが不正です。"
   },
   en: {
     title: "Allow this connection?", client: "Client", unknown: "Unverified client", redirect: "Redirect destination",
     loopback: "The authorization result will be sent to an app on this computer.",
     key: "Connection key", hint: "Enter the connection key (MCP_ACCESS_SECRET) configured for this GitHub Image Bridge instance, not your GitHub PAT.",
-    scopes: "Permissions", read: "Read images from GitHub (required)", write: "Add and transform GitHub images", offline: "Stay connected without signing in again",
+    scopes: "Permissions", access: "Access GitHub Image Bridge (GitHub permissions follow the PAT)", offline: "Stay connected without signing in again",
     connect: "Connect", cancel: "Cancel", invalid: "Incorrect connection key. Check it and try again.",
-    limited: "Too many attempts. Wait a moment and try again.", required: "Read permission is required.",
+    limited: "Too many attempts. Wait a moment and try again.", required: "Access permission is required.",
     restart: "Start the connection again.", error: "Invalid OAuth request."
   }
 };
@@ -33,8 +33,7 @@ export function consentLanguage(request) {
 
 export function consentHtml(info, handle, lang, {error, selected = info.scope} = {}) {
   const t = messages[lang];
-  const labels = {"mcp:read":t.read,"mcp:write":t.write,offline_access:t.offline};
-  const scopes = [...new Set(["mcp:read", ...info.scope])];
+  const scopes = ["mcp:access", ...info.scope.filter(x => x === "offline_access")];
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -83,7 +82,7 @@ ${info.redirectIsLoopback ? `<p>${t.loopback}</p>` : ""}
 ${error ? `<p id="key-error" class="error" role="alert">${t[error]}</p>` : ""}
 <fieldset>
 <legend>${t.scopes}</legend>
-${scopes.map(x => x === "mcp:read" ? `<input type="hidden" name="scope" value="mcp:read"><label><input type="checkbox" checked disabled> ${t.read}</label>` : `<label><input name="scope" type="checkbox" value="${escape(x)}"${selected.includes(x) ? " checked" : ""}> ${escape(labels[x] ?? x)}</label>`).join("")}
+${scopes.map(x => x === "mcp:access" ? `<input type="hidden" name="scope" value="mcp:access"><label><input type="checkbox" checked disabled> ${t.access}</label>` : `<label><input name="scope" type="checkbox" value="${escape(x)}"${selected.includes(x) ? " checked" : ""}> ${t.offline}</label>`).join("")}
 </fieldset>
 <div class="actions">
 <button name="decision" value="approve" type="submit">${t.connect}</button>
@@ -122,8 +121,8 @@ export const consentHandler = {
       }
       const { success } = await env.AUTH_RATE_LIMIT.limit({ key: "authorize" });
       if (!success) return new Response(messages[lang].limited + " " + messages[lang].restart, {status:429,headers:{"cache-control":"no-store","retry-after":"60"}});
-      const selected = form.getAll("scope").map(String);
-      const error = !await verifyAccessSecret(form.get("access_secret"), env.MCP_ACCESS_SECRET) ? "invalid" : !selected.includes("mcp:read") ? "required" : null;
+      const selected = form.getAll("scope").map(String).filter(x => x === "mcp:access" || x === "offline_access");
+      const error = !await verifyAccessSecret(form.get("access_secret"), env.MCP_ACCESS_SECRET) ? "invalid" : !selected.includes("mcp:access") ? "required" : null;
       if (error) {
         // 同意ハンドルを検証・消費してから、同じ認可要求の新しいハンドルを発行する。
         const previous = await oauth.approveConsent(req,handle);

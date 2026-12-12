@@ -38,7 +38,7 @@ test("類似形式や不一致を拒否する", async () => {
     [0,0,2,0,1,0,...Array(16).fill(0)]
   ]) await assert.rejects(readImage(url,{fetchImpl:async () => new Response(Uint8Array.from(bytes))}),/Unsupported image format/);
   assert.throws(() => validateDestination({format:"png"},{...destination,path:"image.apng"}),/does not match the file extension/);
-  await assert.rejects(uploadGithubImage({...destination,url,path:"image.gif"},{GITHUB_ALLOWED_OWNERS:"example-owner",GITHUB_TOKEN:"github_pat_test",MCP_CAN_WRITE:true},{
+  await assert.rejects(uploadGithubImage({...destination,url,path:"image.gif"},{GITHUB_ALLOWED_OWNERS:"example-owner",GITHUB_TOKEN:"github_pat_test"},{
     read:async () => ({format:"jpeg"}),
     upload:async () => assert.fail("アップロードしない")
   }),/does not match the file extension/);

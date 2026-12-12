@@ -9,7 +9,6 @@ export async function uploadGithubImage({ url, repo, path, branch, transform }, 
 } = {}) {
   const allowedOwners = env.GITHUB_ALLOWED_OWNERS || "";
   validateDestination(null, { path, repo, branch, allowedOwners });
-  if (env.MCP_CAN_WRITE !== true) throw new ImageBridgeError("Write permission is required");
   const token = githubToken(env);
   if (transform !== undefined) {
     if (!env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");

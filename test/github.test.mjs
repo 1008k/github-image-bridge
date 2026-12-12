@@ -62,3 +62,13 @@ test("不正な保存先・形式・ブランチ・Ownerは通信前に拒否す
     assert.equal(called, false);
   }
 });
+
+test("読み取り専用PATによるGitHubの書き込み拒否を伝える", async () => {
+  const calls = [];
+  await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", token: "github_pat_read_only", fetchImpl: async (url, request) => {
+    calls.push(request);
+    assert.equal(request.headers.authorization, "Bearer github_pat_read_only");
+    return new Response(null, { status: url.includes("/branches/") ? 200 : request.method === "PUT" ? 403 : 404 });
+  } }), /GitHub upload failed: HTTP 403/);
+  assert.equal(calls.length, 3);
+});

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { uploadGithubImage } from "../src/upload.mjs";
 
 const url = "https://files.example.test/image.png";
-const env = { GITHUB_ALLOWED_OWNERS: "example-owner", GITHUB_TOKEN: "github_pat_test", MCP_CAN_WRITE: true };
+const env = { GITHUB_ALLOWED_OWNERS: "example-owner", GITHUB_TOKEN: "github_pat_test" };
 const destination = { url, repo: "example-owner/markdown", branch: "feature/image", path: "images/example.png" };
 const image = { format: "png", bytes: new Uint8Array([1]), size_bytes: 1, sha256: "hash" };
 
@@ -28,7 +28,7 @@ test("不正な転送先や権限不足は外部処理を呼ばずに拒否す�
   for (const changes of [{ repo: "other/markdown" }, { branch: "" }, { path: "../example.png" }]) {
     await assert.rejects(uploadGithubImage({ ...destination, ...changes }, env, deps));
   }
-  for (const changes of [{ MCP_CAN_WRITE: false }, { GITHUB_TOKEN: undefined }]) {
+  for (const changes of [{ GITHUB_TOKEN: undefined }] ) {
     await assert.rejects(uploadGithubImage(destination, { ...env, ...changes }, deps));
   }
   assert.deepEqual(calls, []);
@@ -67,7 +67,7 @@ test("変換設定不正・権限不足・変換失敗時に保存しない", as
   const deps = { read: async () => assert.fail("取得しない"), upload: async () => assert.fail("保存しない") };
   const configured = { ...env, IMAGES: { input() { throw new Error("conversion failed"); } } };
   await assert.rejects(uploadGithubImage(input, env, deps), /binding/);
-  await assert.rejects(uploadGithubImage(input, { ...configured, MCP_CAN_WRITE: false }, deps), /Write permission/);
+  await assert.rejects(uploadGithubImage(input, { ...configured, GITHUB_TOKEN: undefined }, deps), /PAT/);
   await assert.rejects(uploadGithubImage({ ...input, path: "image.png" }, configured, deps), /extension/);
   await assert.rejects(uploadGithubImage(input, configured, { ...deps, read: async () => image }), /conversion failed/);
 });
