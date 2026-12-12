@@ -79,13 +79,13 @@ Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付
 | AIクライアント | カスタムリモートMCP | Image Bridgeの動作確認 |
 | --- | --- | --- |
 | [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 従来版で追加・取得・変換を確認 |
-| Muse | 対応 | v0.9.0：全4ツール・メタデータ取得・変換付きURL追加を確認 |
+| Muse | 対応 | 従来版で全4ツール・メタデータ取得・変換付きURL追加を確認 |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | 対応（利用条件あり） | 未確認 |
 | [Grok](https://docs.grok.com/grok/connectors) | 対応 | 未確認 |
 | その他のMCPクライアント | クライアントによる | 未確認 |
 
-カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。2026年12月時点でGeminiのカスタムアプリは米国の対象個人ユーザー・英語環境に限定されています。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。
+カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。2026年12月時点でGeminiのカスタムアプリは米国の対象個人ユーザー・英語環境に限定されています。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。 バージョン別の検証状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
 
 ## サーバーのセットアップ
 
