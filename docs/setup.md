@@ -84,6 +84,8 @@ Use the Worker HTTPS URL and its connection key (`MCP_ACCESS_SECRET`), not the G
 
 Start with a download, then test URL imports, file uploads (if supported), and transformations on an existing working branch. Do not redeploy, generate or rotate a key just to add or reconnect a client.
 
+See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
+
 ## Updating
 
 From the original checkout, confirm the account, Worker name and existing KV namespace ID before deployment. Preserve local configuration for renamed instances.
@@ -173,10 +175,6 @@ See the tool schema and [Cloudflare Images binding documentation](https://develo
 | Reauthorization required | OAuth KV binding and client connection state |
 
 Restrict PAT permissions and never record credentials or signed URLs in logs, command arguments, repositories or chat. Public GitHub repositories may be readable outside the PAT's selected repository list, so restrict allowed owners as well. Image download URLs must use HTTPS; local/internal hostnames, IP literals and redirects are rejected, but resolved DNS addresses are not validated. Do not operate this server as a public multi-user service.
-
-## Verification
-
-Muse verified v0.9.0 on a fresh Worker deployed via the Cloudflare API, including OAuth, all four tools, metadata-only downloads, import with conversion and SHA-256 verification. Redeployment preserved access without reauthorization. The standard CLI deployment with interactive login and the authorization page in a real browser have not been tested on this version. Image generation itself is provided by the client or another image tool, not by this server.
 
 ## Development
 

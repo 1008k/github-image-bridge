@@ -79,13 +79,13 @@ Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `open
 | AI client | Custom remote MCP | Image Bridge verification |
 | --- | --- | --- |
 | [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | Supported | Upload, download and transform tested on an earlier version |
-| Muse | Supported | v0.9.0: all four tools, metadata-only download and import with conversion verified |
+| Muse | Supported | All four tools, metadata-only download and import with conversion tested on an earlier version |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Supported | Not tested |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | Supported with availability restrictions | Not tested |
 | [Grok](https://docs.grok.com/grok/connectors) | Supported | Not tested |
 | Other MCP clients | Depends on the client | Not tested |
 
-Custom MCP availability may depend on the plan, region or account settings. As of December 2026, Gemini custom apps are limited to eligible US users with personal accounts using English. Remote MCP support alone does not guarantee attachment upload or image display.
+Custom MCP availability may depend on the plan, region or account settings. As of December 2026, Gemini custom apps are limited to eligible US users with personal accounts using English. Remote MCP support alone does not guarantee attachment upload or image display. See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
 
 ## Setup
 
