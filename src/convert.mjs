@@ -8,19 +8,19 @@ import { validateDestination, githubToken, uploadImageToGitHub } from "./github.
 export const MAX_CONVERSION_INPUT_BYTES = 20_000_000;
 export const conversionFormats = ["webp", "avif", "jpeg", "png", "gif"];
 
-export async function transformGithubImage({ repo, path, ref, output_path, format, quality, anim, ...transformOptions }, env, {
+export async function transformGithubImage({ repo, path, ref, branch = ref, output_path, expected_blob_sha, format, quality, anim, ...transformOptions }, env, {
   download = downloadGithubImage, upload = uploadImageToGitHub
 } = {}) {
   if (!env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
   const allowedOwners = env.GITHUB_ALLOWED_OWNERS || "";
   validateDestination(null, { repo, path, branch: ref, allowedOwners });
-  validateDestination({ format }, { repo, path: output_path, branch: ref, allowedOwners });
-  if (path === output_path) throw new ImageBridgeError("Source and destination paths must be different");
+  validateDestination({ format }, { repo, path: output_path, branch, allowedOwners, expected_blob_sha });
+  if (ref === branch && path === output_path && expected_blob_sha === undefined) throw new ImageBridgeError("Source and destination paths must be different");
   if (!conversionFormats.includes(format)) throw new ImageBridgeError("Unsupported output format");
   const token = githubToken(env);
   const source = await download({ repo, path, ref }, env, { maxBytes: MAX_CONVERSION_INPUT_BYTES });
   const converted = await convertImage(source, { format, quality, anim, ...transformOptions }, env);
-  const result = await upload(converted, { repo, path: output_path, branch: ref, allowedOwners, token });
+  const result = await upload(converted, { repo, path: output_path, branch, allowedOwners, token, expected_blob_sha });
   return { ...result, source_path: path, ...conversionStats(source, converted) };
 }
 

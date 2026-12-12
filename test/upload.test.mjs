@@ -71,3 +71,12 @@ test("変換設定不正・権限不足・変換失敗時に保存しない", as
   await assert.rejects(uploadGithubImage({ ...input, path: "image.png" }, configured, deps), /extension/);
   await assert.rejects(uploadGithubImage(input, configured, { ...deps, read: async () => image }), /conversion failed/);
 });
+
+test("追加・変換付き追加の置換SHAを保存処理へ渡す",async()=>{
+  const sha="a".repeat(40);
+  await uploadGithubImage({...destination,expected_blob_sha:sha},env,{
+    read:async()=>image,
+    upload:async(value,options)=>assert.equal(options.expected_blob_sha,sha)
+  });
+  await assert.rejects(uploadGithubImage({...destination,expected_blob_sha:"bad"},env,{read:async()=>assert.fail("取得しない")}),/SHA/);
+});

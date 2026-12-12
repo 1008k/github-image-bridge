@@ -15,9 +15,11 @@ const fileSpec = z.strictObject({
   mime_type: z.string().optional(),
   file_name: z.string().optional()
 });
+const expectedBlobSha = z.string().regex(/^[a-f0-9]{40}$/).optional().describe("Set only for an explicitly requested replacement: current Git blob SHA of the destination file on the destination branch, not SHA-256. Missing or mismatched files are rejected.");
 const destinationSchema = {
   repo: z.string().describe("Destination repository (owner/name)"),
-  path: z.string().describe("New relative image path"),
+  path: z.string().describe("Destination relative image path"),
+  expected_blob_sha: expectedBlobSha,
   branch: z.string().describe("Existing destination working branch; main is not selected automatically")
 };
 const saveResultFields = {
@@ -28,7 +30,7 @@ const saveResultFields = {
 const saveResultSchema = z.object({ ...saveResultFields, original_bytes: z.number().optional(), converted_bytes: z.number().optional(), reduction_ratio: z.number().optional() });
 const downloadResultSchema = z.object({
   repo: z.string(), path: z.string(), ref: z.string().nullable(),
-  format: z.string(), size_bytes: z.number(), sha256: z.string()
+  format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string()
 });
 const transformResultSchema = z.object({
   ...saveResultFields, source_path: z.string(), original_bytes: z.number(),
@@ -93,8 +95,10 @@ export const conversionSchema = z.strictObject({
 export const transformSchema = z.strictObject({
   repo: z.string().describe("Target repository (owner/name)"),
   path: z.string().describe("Source image path"),
-  ref: z.string().describe("Existing target branch"),
-  output_path: z.string().describe("New path for the converted image"),
+  ref: z.string().describe("Source branch, tag or commit"),
+  branch: z.string().optional().describe("Existing destination working branch; defaults to ref"),
+  output_path: z.string().describe("Destination image path"),
+  expected_blob_sha: expectedBlobSha,
   ...conversionSchema.shape
 });
 
@@ -109,8 +113,8 @@ export function makeServer(env) {
       }
     };
     const conversionInput = env.IMAGES ? { transform: conversionSchema.optional().describe("Optional conversion before saving. Only the final image is committed; input limit 20 MB, output limit 5 MB.") } : {};
-    const description = `Add an image (${supportedFormats}) to an existing branch in an allowed GitHub repository. Maximum ${transferLimit} MB without conversion. Never overwrite existing files.${env.IMAGES ? " Optionally transform before saving to avoid intermediate commits." : ""}`;
-    const annotations = { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: false };
+    const description = `Add an image (${supportedFormats}) to an existing branch in an allowed GitHub repository. Maximum ${transferLimit} MB without conversion. Create only by default; replace only with explicit expected_blob_sha.${env.IMAGES ? " Optionally transform before saving to avoid intermediate commits." : ""}`;
+    const annotations = { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false };
     server.registerTool("upload_github_image", {
       title: "Upload an image to GitHub",
       description: `${description} Use a client-provided file attachment via openai/fileParams.`,
@@ -124,7 +128,7 @@ export function makeServer(env) {
     });
     server.registerTool("import_github_image", {
       title: "Import an image from a URL to GitHub",
-      description: `${description} Use a trusted, directly accessible HTTPS image URL, without redirects or additional authentication headers. Do not invent URLs or expose signed URLs in chat.`,
+      description: `${description} Use a trusted, directly accessible HTTPS image URL, without redirects or additional authentication headers. Private GitHub raw URLs are not authenticated; use transform_github_image for repository images. Do not invent URLs or expose signed URLs in chat.`,
       inputSchema: z.strictObject({
         url: z.string().describe("Trusted direct HTTPS image URL"),
         ...destinationSchema, ...conversionInput
@@ -136,7 +140,7 @@ export function makeServer(env) {
   if (env.GITHUB_TOKEN) {
     server.registerTool("download_github_image", {
       title: "Download a GitHub image",
-      description: `Retrieve an image from an allowed GitHub repository. Set metadata_only=true to verify size, format and SHA-256 without returning image content. Supported formats: ${supportedFormats}. Maximum ${transferLimit} MB.`,
+      description: `Retrieve an image from an allowed GitHub repository. Set metadata_only=true to verify size, format, Git blob SHA and SHA-256 without returning image content. Supported formats: ${supportedFormats}. Maximum ${transferLimit} MB.`,
       inputSchema: z.strictObject({
         repo: z.string().describe("Source repository (owner/name)"),
         path: z.string().describe("Image path within the repository"),
@@ -159,10 +163,10 @@ export function makeServer(env) {
   if (env.GITHUB_TOKEN && env.IMAGES) {
     server.registerTool("transform_github_image", {
       title: "Transform and save a GitHub image",
-      description: `Use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save to a new path on the same existing branch. Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Preserve the original and never overwrite existing files. Unspecified options use Cloudflare defaults.`,
+      description: `Use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save on an existing destination branch (defaults to ref). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
       inputSchema: transformSchema,
       outputSchema: transformResultSchema,
-      annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: false }
+      annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false }
     }, async (input) => {
       try {
         const result = await transformGithubImage(input, env);
