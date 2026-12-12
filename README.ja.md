@@ -13,13 +13,25 @@ GitHub Image Bridgeは、AIクライアントとGitHubをつなぐCloudflare Wor
 ## AI駆動開発なのに、画像だけ手作業？
 
 ```mermaid
-flowchart TD
+flowchart LR
   subgraph Before["Before"]
-    A["AIで画像を生成"] --> B["ダウンロード・変換"] --> C["アップロード・コミット"]
+    direction TB
+    A["AIで画像を生成"] --> B["端末にダウンロード"]
+    B --> C["画像変換ツールを開く"]
+    C --> D["リサイズ・形式変換"]
+    D --> E["GitHubへアップロード"]
+    E --> F["作業ブランチにコミット"]
   end
   subgraph After["After"]
-    D["AIで画像を生成・保存を依頼"] --> E["Image Bridge：取得・変換"] --> F["作業ブランチに追加"]
+    direction TB
+    G["AIで画像を生成・保存を依頼"] --> H["GitHub Image Bridge<br/>画像取得・最適化・コミット"]
+    H --> I["作業ブランチに追加済み"]
   end
+  Before ~~~ After
+  classDef manual fill:#88888818,stroke:#888888,stroke-dasharray:4 3
+  classDef bridge fill:#27986e18,stroke:#27986e,stroke-width:2px
+  class B,C,D,E,F manual
+  class H bridge
 ```
 
 追加時に変換を指定すると、最終画像だけをコミットします。元画像は保持し、既存ファイルは上書きしません。
