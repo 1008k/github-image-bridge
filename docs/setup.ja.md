@@ -147,9 +147,9 @@ APIから直接アップロードする場合、`workersDev: true` だけでは�
 
 ### GitHubへの画像追加
 
-MCPツール`upload_github_image`は`{file, repo, branch, path}`を受け取ります。`file`は`openai/fileParams`による画像、`repo`は対象リポジトリ（例:`your-name/example`）、`branch`は既存の作業ブランチ、`path`は保存先の相対パスです。ブランチが存在しない場合や保存先にファイルがある場合は拒否します。
+MCPツール`upload_github_image`は`{file, repo, branch, path}`を受け取ります。`file`は`openai/fileParams`による画像、`repo`は対象リポジトリ（例:`your-name/example`）、`branch`は既存の作業ブランチ、`path`は保存先の相対パスです。ブランチが存在しない場合は拒否し、保存先にファイルがある場合も既定では拒否します。
 
-`import_github_image` は `{url, repo, branch, path}` を受け取り、同じ検証・保存処理を利用します。Workerから直接取得できる信頼済みのHTTPS画像URLを指定します。リダイレクトや追加認証ヘッダーには対応しません。URLを推測したり、署名付きURLをチャットへ貼り付けたりしないでください。画像の生成や各サービス独自のファイルID解決は行いません。
+`import_github_image` は `{url, repo, branch, path}` を受け取り、同じ検証・保存処理を利用します。Workerから直接取得できる信頼済みのHTTPS画像URLを指定します。リダイレクトや追加認証ヘッダーには対応しません。URLを推測したり、署名付きURLをチャットへ貼り付けたりしないでください。画像の生成や各サービス独自のファイルID解決は行いません。非公開GitHubリポジトリのraw URLは認証なしではHTTP 404になることがあります。URL取得にGitHub PATは送信しないため、GitHub上の画像には変換ツールを利用してください。リダイレクトを伴うURLも利用できません。
 
 両追加ツールは任意の `transform` オブジェクトを受け付けます（変換ツールと同じ変換オプション、`format` 必須）。例：`path` を `assets/hero.webp`、`transform` を `{"format":"webp","width":1200,"quality":85}` に指定。Imagesが有効な場合、入力20MB・出力5MBが上限です。最終画像だけをコミットし、変換失敗時は保存しません。
 
@@ -161,16 +161,17 @@ PNG、WebP、JPEG（`.jpg` / `.jpeg`）、GIF、AVIF、APNG、ICO、ICNSに対�
 
 読み取り専用ツール `download_github_image` は `{repo, path, ref?, metadata_only?}` を指定します。`ref` を省略するとリポジトリのデフォルトブランチから取得します。許可OwnerとPATの権限の範囲でRaw APIからバイナリを取得します。5MB制限・画像形式と拡張子の一致検証を適用します。
 
-通常は取得した画像をMCP標準の `image` コンテンツとして返します。`metadata_only: true` を指定すると実データの形式・サイズ・SHA-256だけを返し、画像コンテンツは省略します。ChatGPTのファイルIDを発行する機能ではなく、形式ごとの表示・編集可否はクライアントに依存します。
+通常は取得した画像をMCP標準の `image` コンテンツとして返します。`metadata_only: true` を指定すると実データの形式・サイズ・Git blob SHA（`blob_sha`）・SHA-256を返し、画像コンテンツは省略します。ChatGPTのファイルIDを発行する機能ではなく、形式ごとの表示・編集可否はクライアントに依存します。
 
 ### GitHub画像変換
 
-`transform_github_image` はGitHub上の画像を取得し、Cloudflare Images Bindingで変換して同じ既存ブランチへ追加します。元画像は保持し、既存ファイルは上書きしません。
+`transform_github_image` はGitHub上の画像を取得し、Cloudflare Images Bindingで変換して既存の作業ブランチへ保存します。`ref` は取得元のブランチ・タグ・コミット、任意の `branch` は保存先です。`branch` の省略時は従来どおり `ref` を使用します。元画像は既定で保持します。
 
 ```json
 {
   "repo": "your-name/example",
-  "ref": "feature/optimize-images",
+  "ref": "main",
+  "branch": "feature/optimize-images",
   "path": "assets/example.png",
   "output_path": "assets/example.webp",
   "format": "webp",
@@ -191,6 +192,10 @@ PNG、WebP、JPEG（`.jpg` / `.jpeg`）、GIF、AVIF、APNG、ICO、ICNSに対�
 変換結果として保存先、コミットSHA、元サイズ、変換後サイズ、削減率などを返しますが、画像データは返さず、中間ファイルも永続保存しません。
 
 `cloudflare.config.ts` の `IMAGES` Bindingを使用します。CloudflareアカウントでImagesの変換が利用可能であることが必要です。AI背景除去を含め、利用量に応じて[料金](https://developers.cloudflare.com/images/pricing/)が発生する場合があります。
+
+### 既存画像の差し替え
+
+3つの書き込みツールは任意の `expected_blob_sha` を受け付けます。差し替えを明示された場合のみ、保存先パス・保存先ブランチを指定した `download_github_image` の `metadata_only: true` またはGitHubのメタデータで現在の `blob_sha` を確認し、書き込みツールに指定してください。`sha256` とは別の値です。未作成・SHA不一致・競合時は拒否します。意図した差し替えか確認せず、SHAを自動取得し直して再試行しないでください。削除は不要です。
 
 ## トラブルシューティング
 

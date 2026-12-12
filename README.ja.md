@@ -34,7 +34,7 @@ flowchart LR
   class H bridge
 ```
 
-追加時に変換を指定すると、最終画像だけをコミットします。元画像は保持し、既存ファイルは上書きしません。
+追加時に変換を指定すると、最終画像だけをコミットします。既定では既存ファイルを保持し、差し替えを明示した場合のみ保存先の現在のGit blob SHAを指定して更新できます。
 
 ## Cloudflare Imagesで画像を最適化
 
@@ -53,6 +53,7 @@ Museでの利用例では、324,342バイトの画像をBase64テキストとし
 | 用途 | AIへの依頼例 |
 | --- | --- |
 | AIで作った画像を追加 | 「この生成画像を `your-name/example` の既存ブランチ `feature/design` に `assets/hero.png` として保存して」 |
+| 既存画像の差し替え | 「作業ブランチ上の画像を、この生成画像で差し替えて。現在のGit blob SHAを確認してから更新して」 |
 | 既存画像の確認 | 「`your-name/example` の `assets/logo.png` を取得して、見た目を確認して」 |
 | Web向けに最適化 | 「`assets/hero.png` を幅1200px、品質85のWebPに変換して、既存ブランチ `feature/design` の `assets/hero.webp` に保存して」 |
 | 透過素材の作成 | 「`assets/product.jpg` の背景を除去して、既存ブランチ `feature/design` に `assets/product.png` として保存して」 |
@@ -82,7 +83,7 @@ Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付
 | Muse | 対応 | 従来版で全4ツール・メタデータ取得・変換付きURL追加を確認 |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | 対応（利用条件あり） | 未確認 |
-| [Grok](https://docs.grok.com/grok/connectors) | 対応 | 未確認 |
+| [Grok](https://docs.grok.com/grok/connectors) | 対応 | 従来版でOAuth・ツール発見・画像取得を確認。生成画像の追加は未確認 |
 | その他のMCPクライアント | クライアントによる | 未確認 |
 
 カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。2026年12月時点でGeminiのカスタムアプリは米国の対象個人ユーザー・英語環境に限定されています。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。 バージョン別の検証状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
@@ -106,7 +107,7 @@ Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付
 | `upload_github_image` | 添付画像を追加（変換も可） |
 | `import_github_image` | HTTPS URLから追加（変換も可） |
 | `download_github_image` | 画像またはメタデータを取得 |
-| `transform_github_image` | GitHub上の画像を変換して新規保存 |
+| `transform_github_image` | GitHub上の画像を変換して保存（別ブランチも可） |
 
 PNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNSに対応。通常転送は最大5MB、変換前の入力は最大20MB。詳細は[ツールの使い方](docs/setup.ja.md#使い方)を参照してください。
 

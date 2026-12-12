@@ -145,9 +145,9 @@ When updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, i
 
 ### Upload
 
-`upload_github_image` accepts `{file, repo, branch, path}`. The file is provided through `openai/fileParams`. Specify a repository (e.g. `your-name/example`), an existing branch and a new relative image path. Missing branches and existing destination files are rejected.
+`upload_github_image` accepts `{file, repo, branch, path}`. The file is provided through `openai/fileParams`. Specify a repository (e.g. `your-name/example`), an existing branch and a relative image path. Missing branches are rejected; existing files are rejected by default.
 
-`import_github_image` accepts `{url, repo, branch, path}` and uses the same validation and save pipeline. Provide a trusted direct HTTPS image URL accessible to the Worker, without redirects or additional authentication headers. Do not invent URLs or copy signed URLs into chat. The client must be able to supply an actual image URL; this tool does not generate images or resolve provider-specific file IDs.
+`import_github_image` accepts `{url, repo, branch, path}` and uses the same validation and save pipeline. Provide a trusted direct HTTPS image URL accessible to the Worker, without redirects or additional authentication headers. Do not invent URLs or copy signed URLs into chat. The client must be able to supply an actual image URL; this tool does not generate images or resolve provider-specific file IDs. Private GitHub raw URLs may return HTTP 404 without authentication; the server does not send the GitHub PAT to URL imports. Use the repository transform tool for GitHub images instead. Redirecting GitHub URLs are not supported.
 
 Both upload and import accept an optional `transform` object (the same conversion options as the transform tool, including required `format`). For example, set `path` to `assets/hero.webp` and `transform` to `{"format":"webp","width":1200,"quality":85}`. With Images enabled, the input limit is 20 MB and the saved output limit is 5 MB. Only the final image is committed; failed conversions do not save files.
 
@@ -157,16 +157,17 @@ Uploads and downloads support PNG, WebP, JPEG (.jpg/.jpeg), GIF, AVIF, APNG, ICO
 
 ### Download
 
-`download_github_image` accepts `{repo, path, ref?, metadata_only?}`. The default branch is used when `ref` is omitted. The tool reads binary data via the GitHub Contents Raw API within the configured owner and PAT permissions, validates format and size, and returns MCP image content unless `metadata_only: true` is set to receive only format, size and SHA-256 of the actual bytes. It does not create a ChatGPT file ID. Display and editing support depend on the client.
+`download_github_image` accepts `{repo, path, ref?, metadata_only?}`. The default branch is used when `ref` is omitted. The tool reads binary data via the GitHub Contents Raw API within the configured owner and PAT permissions, validates format and size, and returns MCP image content unless `metadata_only: true` is set to receive format, size, Git blob SHA (`blob_sha`) and SHA-256 of the actual bytes without image content. It does not create a ChatGPT file ID. Display and editing support depend on the client.
 
 ### Transform
 
-`transform_github_image` uses Cloudflare Images to transform a repository image and save it to a new path on the same existing branch. The original is preserved.
+`transform_github_image` uses Cloudflare Images to transform a repository image and save it to an existing working branch. `ref` identifies the source branch, tag or commit; optional `branch` selects the destination (defaults to `ref`). The original is preserved by default.
 
 ```json
 {
   "repo": "your-name/example",
-  "ref": "feature/optimize-images",
+  "ref": "main",
+  "branch": "feature/optimize-images",
   "path": "assets/example.png",
   "output_path": "assets/example.webp",
   "format": "webp",
@@ -183,6 +184,10 @@ Output formats: WebP, AVIF, JPEG, PNG and GIF. Resize, adjust quality and colors
 - `fit: "cover"`, `gravity: "auto"`: crop using automatic point-of-interest detection.
 
 See the tool schema and [Cloudflare Images binding documentation](https://developers.cloudflare.com/images/optimization/binding/) for supported options and defaults. Maximum input is 20 MB; maximum output is 5 MB. The response includes the destination, commit SHA, image SHA-256, original and converted sizes and reduction ratio. No image content is returned by the transform tool, and no intermediate files are stored persistently.
+
+### Replace an existing image
+
+All three write tools accept optional `expected_blob_sha`. Only use it for an explicitly requested replacement. Retrieve `blob_sha` for the destination path and destination branch with `download_github_image` and `metadata_only: true` (or use GitHub metadata). Pass that SHA, not `sha256`, to the write tool. A missing destination, mismatched SHA or concurrent change is rejected; do not automatically refresh the SHA and retry without verifying the intended replacement. No deletion is required.
 
 ## Troubleshooting
 
