@@ -6,7 +6,7 @@ English | [日本語](README.ja.md)
 
 Create images with your AI assistant, send them straight to GitHub, and optimize repository assets without leaving your AI workflow.
 
-GitHub Image Bridge is a lightweight, self-hosted MCP server powered by Cloudflare Workers. It connects AI clients such as ChatGPT to GitHub for image transfer and optimization — no manual download, local conversion, or re-upload required.
+GitHub Image Bridge is a lightweight, self-hosted MCP server powered by Cloudflare Workers. It connects AI clients such as ChatGPT to GitHub for image transfer and optimization — no manual download, local conversion, or re-upload required. Processing image bytes in the cloud also avoids the token overhead of passing them to the model as text.
 
 [Get started](#setup) · [Example prompts](#what-you-can-do) · [Setup guide](docs/setup.md)
 
@@ -34,7 +34,7 @@ flowchart LR
   class H bridge
 ```
 
-Optional conversion before saving commits only the final asset. Existing files are preserved by default. Explicit replacement requires the current destination Git blob SHA.
+Optional conversion before saving commits only the final asset. Existing files are never overwritten by default. Replacement requires an explicit request.
 
 ## Powered by Cloudflare Images
 
@@ -44,22 +44,30 @@ Ask your AI assistant to convert to WebP or AVIF, resize, remove backgrounds wit
 
 Uploading and converting images does not require routing image binaries through the model's tool arguments or results. Image Bridge transfers and processes the bytes in the cloud and returns compact metadata, including commit SHA, blob SHA and SHA-256.
 
-In a Muse workflow, a 324,342-byte image would require 432,456 Base64 characters if passed as text to a GitHub API tool. Image Bridge instead accepts a file reference, a direct HTTPS URL or a binary HTTPS upload, and returns metadata. In another observed conversion, 262,878 bytes became 65,150 bytes without returning the image to the model. These examples do not measure token or cost savings, which depend on how the client handles tool data.
+Image Bridge accepts a file reference, a direct HTTPS URL or a binary HTTPS upload, and returns metadata. Examples from Muse workflows:
+
+- Image transfer: a 324,342-byte image would require 432,456 Base64 characters (calculated). Image Bridge transfers it without encoding it as text for the model.
+- Image conversion: 262,878 bytes became 65,150 bytes (observed), without returning the converted image to the model.
+
+Token and cost savings were not measured and depend on the client implementation.
 
 For visual review, download the image normally. For verification, request metadata only to receive the size, format, Git blob SHA and SHA-256 without image content.
 
 ## What you can do
 
+Save images to an existing working branch. These examples assume `feature/design` in `your-name/example`.
+
 | Workflow | Example request to your AI assistant |
 | --- | --- |
-| Add AI-generated assets | "Save this generated image to `assets/hero.png` on the existing `feature/design` branch of `your-name/example`." |
-| Replace an image | "Replace the existing image on my working branch with this generated image, checking its current Git blob SHA first." |
+| Add AI-generated assets | "Save this generated image to `assets/hero.png`." |
+| Article cover and social preview images | "Create a cover image for this article, convert it to a 1200×630 WebP, and replace `articles/example-eyecatch.webp`." |
+| Replace an image | "Replace `assets/hero.png` with this generated image." |
 | Review existing images | "Retrieve `assets/logo.png` from `your-name/example` and check how it looks." |
-| Optimize for the web | "Convert `assets/hero.png` to a 1200px-wide WebP at quality 85 and save it as `assets/hero.webp` on the existing `feature/design` branch." |
-| Prepare transparent assets | "Remove the background from `assets/product.jpg` and save a transparent PNG as `assets/product.png` on the existing `feature/design` branch." |
-| Import an image from the web | "Save the image at this trusted direct HTTPS URL to `assets/reference.png` on my existing working branch." |
+| Optimize for the web | "Convert `assets/hero.png` to a 1200px-wide WebP at quality 85 and save it as `assets/hero.webp`." |
+| Prepare transparent assets | "Remove the background from `assets/product.jpg` and save a transparent PNG as `assets/product.png`." |
+| Import an image from the web | "Save the image at this URL to `assets/reference.png`." |
 
-Use your actual repository, branch and image paths in these example prompts. Image creation and visual review depend on your AI client.
+Use your actual repository, branch and image paths in these example prompts. Image creation and visual review depend on your AI client. URL imports require a trusted, directly accessible HTTPS image URL without redirects or additional authentication.
 
 Image Bridge supports a broad range of Cloudflare Images transformation options, but not compositing or watermark overlays. See the [Cloudflare Images transformation options](https://developers.cloudflare.com/images/optimization/features/) and the MCP tool schema for details.
 
@@ -83,7 +91,7 @@ Image Bridge supports a broad range of Cloudflare Images transformation options,
 
 ## Client compatibility
 
-Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `openai/fileParams`; clients with a local execution environment can instead upload binary files directly over HTTPS. Visual review requires MCP image content support.
+Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `openai/fileParams`; clients without attachment support can still upload generated or edited images if their execution environment can send raw file bytes over HTTPS PUT. Visual review requires MCP image content support.
 
 | AI client | Custom remote MCP | AI-assisted deployment | Image Bridge verification |
 | --- | --- | --- | --- |
@@ -99,7 +107,7 @@ Compatibility reports are welcome, including for MCP clients not listed here. Sh
 
 ## Setup
 
-You need your own GitHub and Cloudflare accounts, both of which can be on free plans.
+You need your own GitHub and Cloudflare accounts, both of which can be on free plans. Cloudflare charges may apply depending on usage and features such as image transformations (see [Images pricing](https://developers.cloudflare.com/images/pricing/)).
 
 ### Ask an AI agent
 
@@ -117,6 +125,8 @@ Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare C
 | `import_github_image` | Add from HTTPS URL, optionally converted |
 | `download_github_image` | Retrieve an image or metadata |
 | `transform_github_image` | Transform a repository image, optionally across branches |
+
+To replace an existing image, supply its current destination Git blob SHA as `expected_blob_sha`. Your AI assistant can retrieve and supply this value when you explicitly request a replacement.
 
 Supports PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS. Ordinary transfers: up to 5 MB. Conversion input: up to 20 MB. See [tool usage](docs/setup.md#tools) for details.
 
