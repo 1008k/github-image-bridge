@@ -101,6 +101,22 @@ jobs:
             exit 1
           fi
           sha256sum --check SHA256SUMS
+      - name: Add deployment update instructions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          notes=$(mktemp)
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""' > "$notes"
+          if ! grep -Fq 'https://github.com/1008k/github-image-bridge/blob/main/docs/setup.md#updating' "$notes"; then
+            cat >> "$notes" <<'EOF'
+
+          ### Updating your deployment
+
+          Existing Cloudflare deployments are not updated automatically. Follow the [update instructions](https://github.com/1008k/github-image-bridge/blob/main/docs/setup.md#updating) ([日本語](https://github.com/1008k/github-image-bridge/blob/main/docs/setup.ja.md#更新運用)).
+          EOF
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$notes"
+          fi
       - name: Mirror latest release to dist
         env:
           GH_TOKEN: ${{ github.token }}
