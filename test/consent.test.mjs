@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import pkg from "../package.json" with { type: "json" };
 import { consentLanguage, consentHtml, consentHandler as defaultHandler } from "../src/consent.mjs";
 
 const info = {clientName:"Example <client>",clientDomain:null,redirectHost:"example.test",redirectIsLoopback:false,scope:["mcp:access","offline_access"]};
@@ -23,6 +24,13 @@ function setup({limited=false,invalidHandle=false}={}) {
   }};
   return {env,calls};
 }
+test("ヘルスチェックは現在のバージョンをJSONで返す",async()=>{
+  const res=await defaultHandler.fetch(new Request("https://bridge.example.test/health"),{});
+  assert.equal(res.status,200);
+  assert.match(res.headers.get("content-type"),/^application\/json/);
+  assert.equal(res.headers.get("cache-control"),"no-store");
+  assert.deepEqual(await res.json(),{status:"ok",version:pkg.version});
+});
 test("ブラウザーの言語設定に従い日英表示する",()=>{
   assert.equal(consentLanguage(request(secret)),"ja");
   assert.equal(consentLanguage(new Request("https://example.test",{headers:{"accept-language":"en;q=0.8,ja;q=0.4"}})),"en");

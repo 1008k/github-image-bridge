@@ -82,13 +82,13 @@ Use the actual Worker HTTPS origin without a path and comma-separated allowed ow
 npm run deploy -- --secrets-file secrets.deploy.json
 ```
 
-The CLI provisions the OAuth KV and configures the Images and Rate Limit bindings. Record the public URL and check that `/health` returns `ok` before connecting. If deployment fails, inspect the Worker and KV before retrying; do not blindly delete resources.
+The CLI provisions the OAuth KV and configures the Images and Rate Limit bindings. Record the public URL and check that `/health` returns HTTP 200 with JSON `status: "ok"` and the deployed `version` before connecting. If deployment fails, inspect the Worker and KV before retrying; do not blindly delete resources.
 
 ## Connect an MCP client
 
 Use the Worker HTTPS URL and its connection key (`MCP_ACCESS_SECRET`), not the GitHub PAT.
 
-1. After configuration is applied, verify that `/health` returns `ok`.
+1. After configuration is applied, verify that `/health` returns HTTP 200. Versions before 1.1.1 return plain `ok` without a version.
 2. Register the Worker URL with `/mcp` appended in a Streamable HTTP and OAuth capable MCP client.
 3. Enter the connection key on the authorization page. The page supports English and Japanese and allows retrying an incorrect key.
 4. Authorize access to GitHub Image Bridge (`mcp:access`). GitHub read/write permissions follow the PAT; write tools may be listed even with a read-only PAT, but GitHub rejects writes.
@@ -99,7 +99,7 @@ See the [release notes](https://github.com/1008k/github-image-bridge/releases) f
 
 ## Updating
 
-New [GitHub releases](https://github.com/1008k/github-image-bridge/releases) do not automatically update your deployed Worker. To receive release notifications, select **Watch → Custom → Releases** on GitHub. Read the release notes before updating.
+New [GitHub releases](https://github.com/1008k/github-image-bridge/releases) do not automatically update your deployed Worker. To receive release notifications, select **Watch → Custom → Releases** on GitHub. Read the release notes before updating. Compare the deployed `version` from `/health` with the latest stable release; if the response is plain `ok`, the exact version is not available.
 
 To ask an AI agent to update an existing deployment:
 
@@ -128,7 +128,7 @@ Inspect the existing Worker and bindings before completing missing configuration
 
 Download `oauth.js`, `worker.config.json`, `LICENSE` and `SHA256SUMS` from the same stable [GitHub release](https://github.com/1008k/github-image-bridge/releases) and verify the SHA-256 checksums. These prebuilt files contain no user-specific settings. If the environment can retrieve, verify and transfer the files to the API, Git and npm builds are unnecessary. Do not paste the bundle into chat or reconstruct it.
 
-If release assets are unavailable, build from source:
+If release assets cannot be retrieved, use the same four files from the [dist branch](https://github.com/1008k/github-image-bridge/tree/dist) instead. Check `package.json` against the intended stable release, retrieve all files from the same commit, and verify the checksums before deploying. If neither source of prebuilt assets is available, build from source:
 
 ```sh
 npm ci
@@ -139,7 +139,7 @@ For a local build, use `.cloudflare/output/v1/workers/default/worker.config.json
 
 For direct script uploads, explicitly enable the Worker's workers.dev route using `POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` with `{"enabled":true}`; `workersDev: true` in the build configuration does not itself activate the route when using the API directly. Ensure the account's workers.dev subdomain already exists.
 
-When updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, include `"keep_bindings": ["secret_text"]` in the multipart upload metadata to retain all four existing secrets. Supply the existing OAuth KV namespace ID and required Images and Rate Limit bindings in the upload metadata. Omitting secret retention may remove the secrets. Check `/health` and confirm an already authorized MCP client can still download after the update. See the [Worker upload metadata reference](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/).
+When updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, include `"keep_bindings": ["secret_text"]` in the multipart upload metadata to retain all four existing secrets. Supply the existing OAuth KV namespace ID and required Images and Rate Limit bindings in the upload metadata. Omitting secret retention may remove the secrets. Check the deployed `version` via `/health` and confirm an already authorized MCP client can still download after the update. See the [Worker upload metadata reference](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/).
 
 ## Tools
 

@@ -84,7 +84,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 npm run deploy -- --secrets-file secrets.deploy.json
 ```
 
-cfがOAuth用KVを作成し、Images・Rate Limit Bindingを設定します。公開URLを控え、`/health` が `ok` を返すことを確認してください。失敗時はWorkerとKVの状態を確認してから再実行し、むやみに削除しないでください。
+cfがOAuth用KVを作成し、Images・Rate Limit Bindingを設定します。公開URLを控え、`/health` がHTTP 200とJSONの `status: "ok"`、デプロイ済みの `version` を返すことを確認してください。失敗時はWorkerとKVの状態を確認してから再実行し、むやみに削除しないでください。
 
 ## MCPクライアントへの接続
 
@@ -92,7 +92,7 @@ cfがOAuth用KVを作成し、Images・Rate Limit Bindingを設定します。�
 
 AIエージェントに登録を依頼する場合も、接続キーは認可画面で利用者が入力してください。既存サーバーへの接続だけなら再デプロイやキーの生成・変更は不要です。Cloudflare側の設定を反映してから接続します。
 
-- 公開URLの `/health` が `ok` を返すことを確認します。
+- 公開URLの `/health` がHTTP 200を返すことを確認します。v1.1.1より前はバージョン情報なしのテキスト `ok` を返します。
 - MCPクライアントに公開URL + `/mcp` を登録し、認可画面で接続キーを入力し、権限を確認して接続します。入力が誤っていた場合は同じ画面で再入力できます。認可画面はブラウザーの言語設定に応じて日本語または英語で表示されます。
 - GitHub Image Bridgeへのアクセス（`mcp:access`）を許可します。GitHubの読み書き権限はPATに従います。読み取り専用PATでも追加・変換ツールは表示されますが、書き込みはGitHubが拒否します。
 - まず画像取得を試し、次に既存のテスト用作業ブランチで画像変換・追加を確認します。添付画像の追加はファイル受け渡し仕様に対応したクライアントで確認し、URLからの追加は直接取得可能な画像URLで確認します。
@@ -101,7 +101,7 @@ AIエージェントに登録を依頼する場合も、接続キーは認可画
 
 ## 更新・運用
 
-[GitHub Releases](https://github.com/1008k/github-image-bridge/releases)で新しいバージョンが公開されても、Cloudflare上のWorkerは自動更新されません。GitHubの **Watch → Custom → Releases** でリリース通知を受け取れます。更新前にリリースノートを確認してください。
+[GitHub Releases](https://github.com/1008k/github-image-bridge/releases)で新しいバージョンが公開されても、Cloudflare上のWorkerは自動更新されません。GitHubの **Watch → Custom → Releases** でリリース通知を受け取れます。更新前にリリースノートを確認し、`/health` の `version` を最新の正式リリースと比較してください。テキスト `ok` の場合は正確なバージョンを取得できません。
 
 AIエージェントに更新を依頼する場合：
 
@@ -130,7 +130,7 @@ npm run deploy
 
 [GitHub Releases](https://github.com/1008k/github-image-bridge/releases)から同じ正式リリースの `oauth.js`、`worker.config.json`、`LICENSE`、`SHA256SUMS` を取得し、SHA-256を照合します。成果物は利用者固有の設定を含まないビルド済みWorkerです。取得・検証・APIへのファイル転送が可能なら、Gitやnpmによるビルドは不要です。バンドルをチャットに展開したり、再生成したりしないでください。
 
-成果物がない場合はソースと依存関係を取得し、cfでビルドします。
+Releaseの成果物を取得できない場合は、[distブランチ](https://github.com/1008k/github-image-bridge/tree/dist)にある同じ4ファイルを利用できます。`package.json` で対象の正式リリースとバージョンが一致することを確認し、同じコミットから全ファイルを取得してSHA-256を照合します。どちらからも取得できない場合はソースと依存関係を取得し、cfでビルドします。
 
 ```sh
 npm ci
@@ -141,7 +141,7 @@ npx cf build
 
 APIから直接アップロードする場合、`workersDev: true` だけでは公開ルートが有効になりません。アカウントのworkers.devサブドメインを確認し、`POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` に `{"enabled":true}` を送信してWorkerの公開ルートを有効にします。
 
-`PUT /accounts/{account_id}/workers/scripts/{script_name}` で更新する場合は、multipartアップロードのmetadataに `"keep_bindings": ["secret_text"]` を指定し、既存の4つのSecretを維持します。既存OAuth KVのIDとImages・Rate Limit Bindingもmetadataに指定してください。Secretの保持指定を省略すると設定が失われる可能性があります。更新後は `/health` と認可済みMCPクライアントからの画像取得を確認します。[Workerアップロードのmetadata仕様](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/)を参照してください。
+`PUT /accounts/{account_id}/workers/scripts/{script_name}` で更新する場合は、multipartアップロードのmetadataに `"keep_bindings": ["secret_text"]` を指定し、既存の4つのSecretを維持します。既存OAuth KVのIDとImages・Rate Limit Bindingもmetadataに指定してください。Secretの保持指定を省略すると設定が失われる可能性があります。更新後は `/health` の `version` と認可済みMCPクライアントからの画像取得を確認します。[Workerアップロードのmetadata仕様](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/)を参照してください。
 
 ## 使い方
 
