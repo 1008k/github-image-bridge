@@ -13,13 +13,25 @@ GitHub Image Bridge is a lightweight, self-hosted MCP server powered by Cloudfla
 ## Stop switching tools just to move an image
 
 ```mermaid
-flowchart TD
+flowchart LR
   subgraph Before["Before"]
-    A["Generate with AI"] --> B["Download and convert"] --> C["Upload and commit"]
+    direction TB
+    A["Generate with AI"] --> B["Download to your device"]
+    B --> C["Open an image converter"]
+    C --> D["Resize or convert"]
+    D --> E["Upload to GitHub"]
+    E --> F["Commit to your working branch"]
   end
   subgraph After["After"]
-    D["Generate and ask AI to save"] --> E["Image Bridge: retrieve and convert"] --> F["Save on your working branch"]
+    direction TB
+    G["Generate and ask AI to save"] --> H["GitHub Image Bridge<br/>Retrieve, optimize and commit"]
+    H --> I["Image saved on your working branch"]
   end
+  Before ~~~ After
+  classDef manual fill:#88888818,stroke:#888888,stroke-dasharray:4 3
+  classDef bridge fill:#27986e18,stroke:#27986e,stroke-width:2px
+  class B,C,D,E,F manual
+  class H bridge
 ```
 
 Optional conversion before saving commits only the final asset. Originals are preserved and existing files are never overwritten.
