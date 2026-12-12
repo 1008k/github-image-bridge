@@ -1,4 +1,5 @@
 import { authVersion, verifyAccessSecret } from "./authorization.mjs";
+import pkg from "../package.json" with { type: "json" };
 
 const escape = (s) => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export const messages = {
@@ -105,7 +106,7 @@ export const consentHandler = {
     const url = new URL(req.url);
     const oauth = env.OAUTH_PROVIDER;
     const lang = consentLanguage(req);
-    if (url.pathname === "/health") return new Response("ok");
+    if (url.pathname === "/health") return Response.json({status:"ok",version:pkg.version},{headers:{"cache-control":"no-store"}});
     if (url.pathname === "/authorize" && req.method === "GET") {
       const authReq = await oauth.parseAuthRequest(req);
       const info = await oauth.describeConsent(authReq);
