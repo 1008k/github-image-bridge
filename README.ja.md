@@ -77,16 +77,16 @@ Cloudflare Imagesの主要な画像変換オプションに対応しています
 
 Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付画像の追加には `openai/fileParams` が必要です。ローカル実行環境を持つクライアントはHTTPSによるバイナリ直接転送も利用できます。目視確認にはMCP画像コンテンツへの対応が必要です。
 
-| AIクライアント | カスタムリモートMCP | Image Bridgeの動作確認 |
-| --- | --- | --- |
-| [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 従来版で追加・取得・変換を確認 |
-| Muse | 対応 | 従来版で全4ツール・メタデータ取得・変換付きURL追加を確認 |
-| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 |
-| [Gemini](https://support.google.com/gemini/answer/17209137) | 対応（利用条件あり） | 未確認 |
-| [Grok](https://docs.grok.com/grok/connectors) | 対応 | 従来版でOAuth・ツール発見・画像取得を確認。生成画像の追加は未確認 |
-| その他のMCPクライアント | クライアントによる | 未確認 |
+| AIクライアント | カスタムリモートMCP | AIによるデプロイ | Image Bridgeの動作確認 |
+| --- | --- | --- | --- |
+| [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 確認済み | 従来版で追加・取得・変換を確認 |
+| Muse | 対応 | 確認済み | 従来版で全4ツール・メタデータ取得・変換付きURL追加を確認 |
+| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 | 未確認 |
+| [Gemini](https://support.google.com/gemini/answer/17209137) | 対応（利用条件あり） | 未確認 | 未確認 |
+| [Grok](https://docs.grok.com/grok/connectors) | 対応 | 不可（検証環境にCloudflare操作手段なし） | 従来版でOAuth・ツール発見・画像取得を確認。生成画像の追加は未確認 |
+| その他のMCPクライアント | クライアントによる | クライアントによる | 未確認 |
 
-カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。2026年12月時点でGeminiのカスタムアプリは米国の対象個人ユーザー・英語環境に限定されています。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。 バージョン別の検証状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
+カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。2026年12月時点でGeminiのカスタムアプリは米国の対象個人ユーザー・英語環境に限定されています。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。AIによるデプロイは、CLIまたはGitHub・Cloudflareの操作手段が利用できる環境での検証結果です。利用者による認可・機密情報の設定は必要です。別のAIやCLIで導入したサーバーにも接続できます。バージョン別の検証状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
 
 ## サーバーのセットアップ
 
