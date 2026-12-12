@@ -46,6 +46,10 @@ export async function readImage(value, { fetchImpl = fetch, maxBytes = MAX_BYTES
   }
   if (res.status >= 300 && res.status < 400) throw new ImageBridgeError(`File download redirect refused: HTTP ${res.status}`);
   if (!res.ok) throw new ImageBridgeError(`File download failed: HTTP ${res.status}`);
+  return readImageBody(res, { maxBytes });
+}
+
+export async function readImageBody(res, { maxBytes = MAX_BYTES } = {}) {
   const data = await readLimitedBytes(res, maxBytes);
   const size = data.length;
   const format = detectFormat(data);

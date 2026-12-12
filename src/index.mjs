@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import pkg from "../package.json" with { type: "json" };
 import { uploadGithubImage } from "./upload.mjs";
+import { prepareUpload } from "./direct-upload.mjs";
 import { downloadGithubImage, imageToMcpContent, imageMetadata } from "./download.mjs";
 import { transformGithubImage, conversionFormats, MAX_CONVERSION_INPUT_BYTES } from "./convert.mjs";
 import { formats } from "./formats.mjs";
@@ -28,6 +29,9 @@ const saveResultFields = {
   size_bytes: z.number(), sha256: z.string(), format: z.string()
 };
 const saveResultSchema = z.object({ ...saveResultFields, original_bytes: z.number().optional(), converted_bytes: z.number().optional(), reduction_ratio: z.number().optional() });
+const uploadResultSchema = z.union([saveResultSchema, z.object({
+  upload_url: z.string(), upload_token: z.string(), method: z.literal("PUT"), expires_in: z.number(), max_bytes: z.number()
+})]);
 const downloadResultSchema = z.object({
   repo: z.string(), path: z.string(), ref: z.string().nullable(),
   format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string()
@@ -117,12 +121,16 @@ export function makeServer(env) {
     const annotations = { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false };
     server.registerTool("upload_github_image", {
       title: "Upload an image to GitHub",
-      description: `${description} Use a client-provided file attachment via openai/fileParams.`,
-      inputSchema: z.strictObject({ file: fileSpec, ...destinationSchema, ...conversionInput }),
-      outputSchema: saveResultSchema,
+      description: `${description} Use a client-provided file attachment via openai/fileParams. If the client can send local binary files directly over HTTPS, omit file to obtain a short-lived upload URL and bearer token, then PUT the raw image bytes with Authorization: Bearer <upload_token>. Do not expose the token in chat or logs. The image is saved only after the PUT succeeds.`,
+      inputSchema: z.strictObject({ file: fileSpec.optional(), ...destinationSchema, ...conversionInput }),
+      outputSchema: uploadResultSchema,
       annotations,
       _meta: { "openai/fileParams": ["file"] }
     }, async ({ file, ...destination }) => {
+      if (file === undefined) {
+        try { return resultContent(await prepareUpload(destination, env)); }
+        catch (error) { return errorContent(error); }
+      }
       if (!file.file_id.trim()) return errorContent(new ImageBridgeError("Missing file_id"));
       return upload({ ...destination, url: file.download_url });
     });
