@@ -1,12 +1,9 @@
 import { ImageBridgeError } from "./errors.mjs";
 import { validateDestination, githubToken, uploadImageToGitHub } from "./github.mjs";
-import { readImage } from "./inspect.mjs";
+import { readImage, MAX_BYTES } from "./inspect.mjs";
 import { convertImage, conversionStats, MAX_CONVERSION_INPUT_BYTES, conversionFormats } from "./convert.mjs";
 
-// MCPからの実行とテストで同じ処理順序を使う。
-export async function uploadGithubImage({ url, repo, path, branch, transform, expected_blob_sha }, env, {
-  read = readImage, upload = uploadImageToGitHub
-} = {}) {
+export function validateUpload({ repo, path, branch, transform, expected_blob_sha }, env) {
   const allowedOwners = env.GITHUB_ALLOWED_OWNERS || "";
   validateDestination(null, { path, repo, branch, allowedOwners, expected_blob_sha });
   const token = githubToken(env);
@@ -14,12 +11,22 @@ export async function uploadGithubImage({ url, repo, path, branch, transform, ex
     if (!env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
     if (!conversionFormats.includes(transform.format)) throw new ImageBridgeError("Unsupported output format");
     validateDestination({ format: transform.format }, { path, repo, branch, allowedOwners, expected_blob_sha });
-    const source = await read(url, { maxBytes: MAX_CONVERSION_INPUT_BYTES });
+  }
+  return { allowedOwners, token, maxBytes: transform === undefined ? MAX_BYTES : MAX_CONVERSION_INPUT_BYTES };
+}
+
+// URL取得と直接PUTで同じ検証・変換・保存処理を使う。
+export async function uploadGithubImage({ url, repo, path, branch, transform, expected_blob_sha }, env, {
+  read = readImage, upload = uploadImageToGitHub
+} = {}) {
+  const destination = { repo, path, branch, expected_blob_sha };
+  const { allowedOwners, token, maxBytes } = validateUpload({ ...destination, transform }, env);
+  const source = await read(url, { maxBytes });
+  if (transform !== undefined) {
     const image = await convertImage(source, transform, env);
     const result = await upload(image, { path, repo, branch, allowedOwners, token, expected_blob_sha });
     return { ...result, ...conversionStats(source, image) };
   }
-  const image = await read(url);
-  validateDestination(image, { path, repo, branch, allowedOwners, expected_blob_sha });
-  return upload(image, { path, repo, branch, allowedOwners, token, expected_blob_sha });
+  validateDestination(source, { path, repo, branch, allowedOwners, expected_blob_sha });
+  return upload(source, { path, repo, branch, allowedOwners, token, expected_blob_sha });
 }

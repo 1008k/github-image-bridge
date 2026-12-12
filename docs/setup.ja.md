@@ -147,7 +147,15 @@ APIから直接アップロードする場合、`workersDev: true` だけでは�
 
 ### GitHubへの画像追加
 
-MCPツール`upload_github_image`は`{file, repo, branch, path}`を受け取ります。`file`は`openai/fileParams`による画像、`repo`は対象リポジトリ（例:`your-name/example`）、`branch`は既存の作業ブランチ、`path`は保存先の相対パスです。ブランチが存在しない場合は拒否し、保存先にファイルがある場合も既定では拒否します。
+MCPツール`upload_github_image`は`{file?, repo, branch, path}`を受け取ります。`file`は`openai/fileParams`による画像、`repo`は対象リポジトリ（例:`your-name/example`）、`branch`は既存の作業ブランチ、`path`は保存先の相対パスです。ブランチが存在しない場合は拒否し、保存先にファイルがある場合も既定では拒否します。
+
+実行環境からローカルファイルをHTTPSで直接送信できる場合は、`file` を省略します。`upload_url`、`upload_token`、`method: "PUT"`、`expires_in: 300`、`max_bytes` が返るので、期限内にAuthorizationヘッダー `Bearer <upload_token>` を付けて画像バイナリをそのURLへPUTします。実行環境内の変数を利用し、トークンを表示・記録しないでください。
+
+```sh
+curl --fail --request PUT --header "Authorization: Bearer $UPLOAD_TOKEN" --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
+```
+
+保存先・変換・差し替え条件は署名で固定されます。PUTの応答にコミットSHAなどの通常の保存結果が返り、URL発行だけでは保存しません。期限切れなら再発行します。厳密な一回限りのトークンではありませんが、新規追加・blob SHA一致の制約は適用されます。競合後の差し替えを自動再試行しないでください。
 
 `import_github_image` は `{url, repo, branch, path}` を受け取り、同じ検証・保存処理を利用します。Workerから直接取得できる信頼済みのHTTPS画像URLを指定します。リダイレクトや追加認証ヘッダーには対応しません。URLを推測したり、署名付きURLをチャットへ貼り付けたりしないでください。画像の生成や各サービス独自のファイルID解決は行いません。非公開GitHubリポジトリのraw URLは認証なしではHTTP 404になることがあります。URL取得にGitHub PATは送信しないため、GitHub上の画像には変換ツールを利用してください。リダイレクトを伴うURLも利用できません。
 
