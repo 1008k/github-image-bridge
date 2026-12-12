@@ -1,0 +1,84 @@
+name: Release assets
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing published release tag
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: release-assets-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
+    steps:
+      - name: Validate release target
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq '(.isDraft or .isPrerelease) | not' | grep -qx true
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ steps.target.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Check version
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+        run: node -e 'if (require("./package.json").version !== process.env.TAG.replace(/^v/, "")) process.exit(1)'
+      - run: npm ci
+      - run: npm run check
+      - run: npx --no-install cf build
+      - name: Prepare deployment files
+        run: |
+          root=.cloudflare/output/v1/workers/default
+          test -s "$root/worker.config.json"
+          test -s "$root/bundle/oauth.js"
+          # Do not silently publish an incomplete bundle if the build starts emitting more modules.
+          test "$(find "$root/bundle" -type f | wc -l)" -eq 1
+          mkdir release-assets
+          cp "$root/bundle/oauth.js" "$root/worker.config.json" release-assets/
+          cp LICENSE release-assets/
+          cd release-assets
+          sha256sum oauth.js worker.config.json LICENSE > SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deployment-files
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: deployment-files
+          path: release-assets
+      - name: Attach deployment files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          cd release-assets
+          sha256sum --check SHA256SUMS
+          gh release upload "$TAG" oauth.js worker.config.json LICENSE SHA256SUMS --repo "$GITHUB_REPOSITORY"

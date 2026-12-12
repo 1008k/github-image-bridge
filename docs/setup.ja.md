@@ -14,8 +14,8 @@
 
 エージェントは実行環境と権限を確認し、以下の経路から選択してください。Cloudflare専用の連携機能は必須ではありません。
 
-- 安全な対話端末とcfを利用できる場合は、標準のCLIセットアップを使用します。
-- Cloudflare APIなどでデプロイできる場合は、[API経由のデプロイ](#api経由のデプロイ)とデプロイの設定項目に従います。
+- 安全な対話端末でGitHub・npmにアクセスでき、cfを利用できる場合は、標準のCLIセットアップを使用します。
+- Cloudflare APIでデプロイできる場合は、[API経由のデプロイ](#api経由のデプロイ)に従い、ビルド済み成果物またはローカルビルドを利用します。
 - どちらも利用できない場合は、利用者の端末でCLIを実行する手順を案内し、デプロイ後のMCP登録を補助します。
 
 必要な認可や機密情報の設定は利用者に案内してください。既存環境がある場合は、接続・更新・新規作成のどれが必要かを確認し、意図しない上書きを避けてください。
@@ -105,14 +105,16 @@ npm run deploy
 
 ### API経由のデプロイ
 
-Cloudflare APIで直接デプロイする場合は、ソースと依存関係を取得し、cfでビルドします。
+[GitHub Releases](https://github.com/1008k/github-image-bridge/releases)から同じ正式リリースの `oauth.js`、`worker.config.json`、`LICENSE`、`SHA256SUMS` を取得し、SHA-256を照合します。成果物は利用者固有の設定を含まないビルド済みWorkerです。取得・検証・APIへのファイル転送が可能なら、Gitやnpmによるビルドは不要です。バンドルをチャットに展開したり、再生成したりしないでください。
+
+成果物がない場合はソースと依存関係を取得し、cfでビルドします。
 
 ```sh
 npm ci
 npx cf build
 ```
 
-生成された `.cloudflare/output/v1/workers/default/worker.config.json` とバンドル済みモジュール（エントリーポイント `.cloudflare/output/v1/workers/default/bundle/oauth.js`）を利用します。未バンドルのエントリーファイルだけでは動作しません。設定の正本は [cloudflare.config.ts](../cloudflare.config.ts) です。[CloudflareのBuild Output仕様](https://developers.cloudflare.com/cf/projects/)を参照し、独立したOAuth KV・Images・Rate Limit・公開URLと上記の4つのSecretを設定します。更新時は既存KVとSecretを維持してください。v0.9.0のminify済みJavaScriptバンドルは約493KB（非圧縮、実際のサイズは変動）です。安全にバンドルを転送できない場合は利用者の端末でCLIを使用します。
+ローカルビルドの場合は `.cloudflare/output/v1/workers/default/worker.config.json` とバンドル済みモジュール（エントリーポイント `.cloudflare/output/v1/workers/default/bundle/oauth.js`）を利用します。未バンドルのエントリーファイルだけでは動作しません。設定の正本は [cloudflare.config.ts](../cloudflare.config.ts) です。[CloudflareのBuild Output仕様](https://developers.cloudflare.com/cf/projects/)を参照し、独立したOAuth KV・Images・Rate Limit・公開URLと上記の4つのSecretを設定します。更新時は既存KVとSecretを維持してください。安全にバンドルを転送できない場合は利用者の端末でCLIを使用します。
 
 APIから直接アップロードする場合、`workersDev: true` だけでは公開ルートが有効になりません。アカウントのworkers.devサブドメインを確認し、`POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` に `{"enabled":true}` を送信してWorkerの公開ルートを有効にします。
 

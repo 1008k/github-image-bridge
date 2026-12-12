@@ -14,8 +14,8 @@ This server is intended for a single user per deployment, not a shared hosted se
 
 Agents should inspect their available environment and permissions:
 
-- With a safe interactive terminal and cf, use the standard CLI setup.
-- With Cloudflare API access, follow [direct API deployment](#direct-api-deployment) and the deployment configuration steps.
+- With a safe interactive terminal, access to GitHub and npm, and cf, use the standard CLI setup.
+- With Cloudflare API access, follow [direct API deployment](#direct-api-deployment), using release assets or a local build.
 - Otherwise, guide the user through local CLI deployment and assist with client registration afterward.
 
 No dedicated Cloudflare integration is required; confirm whether to connect, update, or create a new instance before changing an existing deployment.
@@ -103,14 +103,16 @@ Inspect the existing Worker and bindings before completing missing configuration
 
 ### Direct API deployment
 
-If an agent can deploy via the Cloudflare API but cannot run authenticated cf commands, build locally first:
+Download `oauth.js`, `worker.config.json`, `LICENSE` and `SHA256SUMS` from the same stable [GitHub release](https://github.com/1008k/github-image-bridge/releases) and verify the SHA-256 checksums. These prebuilt files contain no user-specific settings. If the environment can retrieve, verify and transfer the files to the API, Git and npm builds are unnecessary. Do not paste the bundle into chat or reconstruct it.
+
+If release assets are unavailable, build from source:
 
 ```sh
 npm ci
 npx cf build
 ```
 
-Use the generated `.cloudflare/output/v1/workers/default/worker.config.json` and bundled modules (entry point `.cloudflare/output/v1/workers/default/bundle/oauth.js`), not the unbundled source entry point. The deployment configuration is [cloudflare.config.ts](../cloudflare.config.ts); see the [Cloudflare Build Output documentation](https://developers.cloudflare.com/cf/projects/). Configure an independent OAuth KV, Images, Rate Limit, public URL and the four secrets above. Preserve the existing KV and secrets during updates. The v0.9.0 minified JavaScript bundle is approximately 493 KB (uncompressed; actual size may vary). If the generated bundle cannot be transferred safely, use the CLI on the user's machine.
+For a local build, use `.cloudflare/output/v1/workers/default/worker.config.json` and bundled modules (entry point `.cloudflare/output/v1/workers/default/bundle/oauth.js`), not the unbundled source entry point. The deployment configuration is [cloudflare.config.ts](../cloudflare.config.ts); see the [Cloudflare Build Output documentation](https://developers.cloudflare.com/cf/projects/). Configure an independent OAuth KV, Images, Rate Limit, public URL and the four secrets above. Preserve the existing KV and secrets during updates. If the generated bundle cannot be transferred safely, use the CLI on the user's machine.
 
 For direct script uploads, explicitly enable the Worker's workers.dev route using `POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` with `{"enabled":true}`; `workersDev: true` in the build configuration does not itself activate the route when using the API directly. Ensure the account's workers.dev subdomain already exists.
 
