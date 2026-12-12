@@ -63,7 +63,7 @@ Image Bridgeではファイル参照、直接取得可能なHTTPS URL、また�
 | 記事のアイキャッチ・OGP画像 | 「この記事のアイキャッチを作って、1200×630pxのWebPに変換し、`articles/example-eyecatch.webp` を差し替えて」 |
 | 既存画像の差し替え | 「`assets/hero.png` をこの生成画像で差し替えて」 |
 | 既存画像の確認 | 「`your-name/example` の `assets/logo.png` を取得して、見た目を確認して」 |
-| Web向けに最適化 | 「`assets/hero.png` を幅1200px、品質85のWebPに変換して `assets/hero.webp` に保存して」 |
+| 複数サイズのアイコンを用意 | 「`assets/icon.png` を16・32・192・512px四方にリサイズして、サイズ別のPNGとして保存して」 |
 | 透過素材の作成 | 「`assets/product.jpg` の背景を除去して `assets/product.png` に保存して」 |
 | Web上の画像を取り込む | 「このURLの画像を `assets/reference.png` に保存して」 |
 

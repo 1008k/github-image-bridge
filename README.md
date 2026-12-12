@@ -63,7 +63,7 @@ Save images to an existing working branch. These examples assume `feature/design
 | Article cover and social preview images | "Create a cover image for this article, convert it to a 1200×630 WebP, and replace `articles/example-eyecatch.webp`." |
 | Replace an image | "Replace `assets/hero.png` with this generated image." |
 | Review existing images | "Retrieve `assets/logo.png` from `your-name/example` and check how it looks." |
-| Optimize for the web | "Convert `assets/hero.png` to a 1200px-wide WebP at quality 85 and save it as `assets/hero.webp`." |
+| Prepare icons in multiple sizes | "Resize `assets/icon.png` to 16×16, 32×32, 192×192 and 512×512, and save each size as a separate PNG." |
 | Prepare transparent assets | "Remove the background from `assets/product.jpg` and save a transparent PNG as `assets/product.png`." |
 | Import an image from the web | "Save the image at this URL to `assets/reference.png`." |
 
