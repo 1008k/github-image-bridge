@@ -145,7 +145,15 @@ When updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, i
 
 ### Upload
 
-`upload_github_image` accepts `{file, repo, branch, path}`. The file is provided through `openai/fileParams`. Specify a repository (e.g. `your-name/example`), an existing branch and a relative image path. Missing branches are rejected; existing files are rejected by default.
+`upload_github_image` accepts `{file?, repo, branch, path}`. The file is provided through `openai/fileParams`. Specify a repository (e.g. `your-name/example`), an existing branch and a relative image path. Missing branches are rejected; existing files are rejected by default.
+
+For a client that can send a local binary file over HTTPS, omit `file`. The tool returns `upload_url`, `upload_token`, `method: "PUT"`, `expires_in: 300` and `max_bytes`. Before expiry, send the raw file bytes to that URL with the Authorization header `Bearer <upload_token>`. For example, using runtime-provided variables (never print or log the token):
+
+```sh
+curl --fail --request PUT --header "Authorization: Bearer $UPLOAD_TOKEN" --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
+```
+
+The destination and optional conversion/replacement conditions are fixed by the signed grant. The PUT response contains the usual commit and image metadata; issuing a grant alone does not save anything. If it expires, request another grant. The grant is not a strictly single-use token; the create-only and expected blob SHA checks still apply. Do not automatically retry a replacement after a conflict.
 
 `import_github_image` accepts `{url, repo, branch, path}` and uses the same validation and save pipeline. Provide a trusted direct HTTPS image URL accessible to the Worker, without redirects or additional authentication headers. Do not invent URLs or copy signed URLs into chat. The client must be able to supply an actual image URL; this tool does not generate images or resolve provider-specific file IDs. Private GitHub raw URLs may return HTTP 404 without authentication; the server does not send the GitHub PAT to URL imports. Use the repository transform tool for GitHub images instead. Redirecting GitHub URLs are not supported.
 

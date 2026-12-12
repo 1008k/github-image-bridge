@@ -75,7 +75,7 @@ Cloudflare Imagesの主要な画像変換オプションに対応しています
 
 ## 対応クライアント
 
-Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付画像の追加には `openai/fileParams`、目視確認にはMCP画像コンテンツへの対応が必要です。
+Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付画像の追加には `openai/fileParams` が必要です。ローカル実行環境を持つクライアントはHTTPSによるバイナリ直接転送も利用できます。目視確認にはMCP画像コンテンツへの対応が必要です。
 
 | AIクライアント | カスタムリモートMCP | Image Bridgeの動作確認 |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付
 
 | MCPツール | 機能 |
 | --- | --- |
-| `upload_github_image` | 添付画像を追加（変換も可） |
+| `upload_github_image` | 添付画像・ローカル画像を保存（変換も可） |
 | `import_github_image` | HTTPS URLから追加（変換も可） |
 | `download_github_image` | 画像またはメタデータを取得 |
 | `transform_github_image` | GitHub上の画像を変換して保存（別ブランチも可） |

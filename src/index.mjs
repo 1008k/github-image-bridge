@@ -29,9 +29,11 @@ const saveResultFields = {
   size_bytes: z.number(), sha256: z.string(), format: z.string()
 };
 const saveResultSchema = z.object({ ...saveResultFields, original_bytes: z.number().optional(), converted_bytes: z.number().optional(), reduction_ratio: z.number().optional() });
-const uploadResultSchema = z.union([saveResultSchema, z.object({
-  upload_url: z.string(), upload_token: z.string(), method: z.literal("PUT"), expires_in: z.number(), max_bytes: z.number()
-})]);
+// MCP output schemas use an object root. The tool returns either a saved image or a pending upload grant.
+const uploadResultSchema = saveResultSchema.partial().extend({
+  upload_url: z.string().optional(), upload_token: z.string().optional(), method: z.literal("PUT").optional(),
+  expires_in: z.number().optional(), max_bytes: z.number().optional()
+});
 const downloadResultSchema = z.object({
   repo: z.string(), path: z.string(), ref: z.string().nullable(),
   format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string()

@@ -75,7 +75,7 @@ Image Bridge supports a broad range of Cloudflare Images transformation options,
 
 ## Client compatibility
 
-Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `openai/fileParams`; visual review requires MCP image content support.
+Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `openai/fileParams`; clients with a local execution environment can instead upload binary files directly over HTTPS. Visual review requires MCP image content support.
 
 | AI client | Custom remote MCP | Image Bridge verification |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare C
 
 | MCP tool | Operation |
 | --- | --- |
-| `upload_github_image` | Add an attachment, optionally converted |
+| `upload_github_image` | Save an attachment or local binary file, optionally converted |
 | `import_github_image` | Add from HTTPS URL, optionally converted |
 | `download_github_image` | Retrieve an image or metadata |
 | `transform_github_image` | Transform a repository image, optionally across branches |
