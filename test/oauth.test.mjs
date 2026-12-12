@@ -16,11 +16,14 @@ test("接続用シークレットを検証し、未設定・不正な入力を�
   assert.equal(await verifyAccessSecret(env.MCP_ACCESS_SECRET, undefined), false);
 });
 
-test("新認証の読み取りスコープのみ許可し、旧認証と秘密変更後のトークンを拒否する", async () => {
-  const ctx = { props: { authVersion: await authVersion(env) }, auth: { scope: ["mcp:read", "mcp:write"] } };
+test("単一アクセススコープを許可し、旧スコープ・旧認証・秘密変更後のトークンを拒否する", async () => {
+  const ctx = { props: { authVersion: await authVersion(env) }, auth: { scope: ["mcp:access"] } };
   assert.equal(await canAccessMcp(ctx, env), true);
   assert.equal(await canAccessMcp({...ctx, props:{login:"example-user"}}, env), false);
-  assert.equal(await canAccessMcp({...ctx, auth:{scope:["mcp:write"]}}, env), false);
+  for (const scope of [[], ["mcp:read"], ["mcp:write"], ["mcp:read", "mcp:write"], ["offline_access"]]) assert.equal(await canAccessMcp({...ctx, auth:{scope}}, env), false);
+  assert.equal(await canAccessMcp({...ctx, auth:{scope:["mcp:access", "offline_access"]}}, env), true);
+  const oldVersion = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("image-bridge-auth-v1:" + env.MCP_ACCESS_SECRET))).toString("hex");
+  assert.equal(await canAccessMcp({...ctx, props:{authVersion:oldVersion}}, env), false);
   assert.equal(await canAccessMcp(ctx, {...env, MCP_ACCESS_SECRET:"b".repeat(64)}), false);
   assert.equal(await canAccessMcp(ctx, {}), false);
   assert.equal(await canAccessMcp({}, env), false);

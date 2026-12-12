@@ -100,8 +100,7 @@ export const transformSchema = z.strictObject({
 
 export function makeServer(env) {
   const server = new McpServer({ name: pkg.name, version: pkg.version });
-  // 書き込みにはGitHub PATの設定とOAuthの書き込み権限が必要。
-  if (env.GITHUB_TOKEN && env.MCP_CAN_WRITE === true) {
+  if (env.GITHUB_TOKEN) {
     const upload = async input => {
       try {
         return resultContent(await uploadGithubImage(input, env));
@@ -157,7 +156,7 @@ export function makeServer(env) {
       }
     });
   }
-  if (env.GITHUB_TOKEN && env.MCP_CAN_WRITE === true && env.IMAGES) {
+  if (env.GITHUB_TOKEN && env.IMAGES) {
     server.registerTool("transform_github_image", {
       title: "Transform and save a GitHub image",
       description: `Use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save to a new path on the same existing branch. Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Preserve the original and never overwrite existing files. Unspecified options use Cloudflare defaults.`,

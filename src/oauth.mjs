@@ -21,9 +21,8 @@ const defaultHandler = {
 };
 const apiHandler={
   async fetch(req,env,ctx) {
-    if (!await canAccessMcp(ctx, env)) return new Response("Reauthentication required",{status:401,headers:{"WWW-Authenticate":'Bearer error="invalid_token"'}});
-    const authenticated={...env,MCP_CAN_WRITE:ctx.auth.scope.includes("mcp:write")};
-    return createMcpHandler(()=>makeServer(authenticated)).fetch(req);
+    if (!await canAccessMcp(ctx, env)) return new Response("Reauthentication required",{status:401,headers:{"WWW-Authenticate":'Bearer error="invalid_token", scope="mcp:access"'}});
+    return createMcpHandler(()=>makeServer(env)).fetch(req);
   }
 };
 export default {
@@ -38,8 +37,8 @@ export default {
   authorizeEndpoint:"/authorize",
   tokenEndpoint:"/oauth/token",
   clientRegistrationEndpoint:"/register",
-  scopesSupported:["mcp:read","mcp:write","offline_access"],
-  requiredScopes:["mcp:read"],
+  scopesSupported:["mcp:access","offline_access"],
+  requiredScopes:["mcp:access"],
   resourceMetadata:{resource:base+"/mcp",authorization_servers:[base]},
   clientIdMetadataDocumentEnabled:false
     }).fetch(req, env, ctx);

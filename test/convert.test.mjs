@@ -11,7 +11,7 @@ function setup(response = new Response(bytes)) {
     transform(options) { calls.push(["transform", options]); return this; },
     async output(options) { calls.push(["output", options]); return { response: () => response }; }
   };
-  const env = { GITHUB_ALLOWED_OWNERS: "example-owner", GITHUB_TOKEN: "github_pat_test", MCP_CAN_WRITE: true, IMAGES: { input(stream) { assert.ok(stream instanceof ReadableStream); calls.push(["input"]); return handle; } } };
+  const env = { GITHUB_ALLOWED_OWNERS: "example-owner", GITHUB_TOKEN: "github_pat_test", IMAGES: { input(stream) { assert.ok(stream instanceof ReadableStream); calls.push(["input"]); return handle; } } };
   const deps = {
     download: async (input, env, options) => { calls.push(["download", input, options]); return { bytes: new Uint8Array(100), size_bytes: 100 }; },
 
@@ -48,7 +48,7 @@ test("省略したオプションはCloudflareの既定値を使う", async () =
 
 test("権限不足・不正パス・形式不一致は取得前に拒否する", async () => {
   const { calls, env, deps } = setup();
-  await assert.rejects(transformGithubImage(args, { ...env, MCP_CAN_WRITE: false }, deps), /Write permission/);
+  await assert.rejects(transformGithubImage(args, { ...env, GITHUB_TOKEN: undefined }, deps), /PAT/);
   for (const input of [
     { ...args, repo: "other/images" },
     { ...args, output_path: "../image.webp" },
