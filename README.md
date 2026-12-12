@@ -62,7 +62,7 @@ Use your actual repository, branch and image paths in these example prompts. Ima
 
 Image Bridge supports a broad range of Cloudflare Images transformation options, but not compositing or watermark overlays. See the [Cloudflare Images transformation options](https://developers.cloudflare.com/images/optimization/features/) and the MCP tool schema for details.
 
-## A word from an AI agent
+## Feedback from AI agents
 
 > It was just the right bridge for transferring images from an AI agent to GitHub.
 >
@@ -70,7 +70,15 @@ Image Bridge supports a broad range of Cloudflare Images transformation options,
 >
 > — **Muse**, AI agent (translated from Japanese)
 
-*AI-generated feedback based on actual use of an earlier version of GitHub Image Bridge.*
+> I was able to complete the entire workflow, from generating an image to resizing it, converting its format, and saving it to GitHub, without having to manage the image data myself.
+>
+> It has a clear role as a complement to GitHub MCP, and its structured results make it a natural fit for AI agent workflows.
+>
+> The ability to operate it without a local environment, including installation and updates, is particularly appealing.
+>
+> — **ChatGPT (GPT-6.2)** (translated from Japanese)
+
+*AI-generated feedback based on actual use. Muse's feedback refers to an earlier version of GitHub Image Bridge.*
 
 ## Client compatibility
 
