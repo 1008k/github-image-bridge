@@ -5,7 +5,7 @@
 ## Requirements
 
 - Your own GitHub and Cloudflare accounts, with Workers, KV, Images and Rate Limiting bindings available.
-- A remote MCP client supporting Streamable HTTP and OAuth. File attachments require client support for `openai/fileParams`; direct HTTPS URL imports use ordinary MCP tool arguments.
+- A remote MCP client supporting Streamable HTTP and OAuth. File attachments require client support for `openai/fileParams`; direct HTTPS URL imports use ordinary MCP tool arguments. Local binary uploads require a client capable of sending raw bytes over HTTPS PUT.
 - Git, Node.js 22 or later, and npm for CLI installation.
 
 This server is intended for a single user per deployment, not a shared hosted service. Cloudflare usage may incur charges; see [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Images pricing](https://developers.cloudflare.com/images/pricing/).
@@ -39,10 +39,11 @@ If an actual URL cannot yet be determined, for example because the Worker has no
 
 ## Install with the CLI
 
-Clone the source (no fork required) and authenticate with Cloudflare:
+Choose the latest stable tag from [GitHub Releases](https://github.com/1008k/github-image-bridge/releases), clone that version (no fork required), and authenticate with Cloudflare:
 
 ```sh
-git clone https://github.com/1008k/github-image-bridge.git
+# Replace X.Y.Z with the published release tag.
+git clone --branch X.Y.Z https://github.com/1008k/github-image-bridge.git
 cd github-image-bridge
 npm ci
 npx cf auth login
@@ -118,7 +119,7 @@ npx cf auth whoami
 npm run deploy
 ```
 
-Do not provision a replacement KV for an existing instance. If necessary, set its existing namespace ID in the local configuration before deploying. After updating, verify that the OAuth KV and four secrets are retained. Clients authorized with the former read/write scopes must reconnect and authorize again; the existing connection key and PAT can be reused. Refresh the MCP tool list and reauthorize if necessary.
+Do not provision a replacement KV for an existing instance. If necessary, set its existing namespace ID in the local configuration before deploying. After updating, verify that the OAuth KV and four secrets are retained. Clients authorized with the former read/write scopes must reconnect and authorize again; the existing connection key and PAT can be reused. After deployment, refresh the MCP tool definitions in the client. If new arguments are still missing, reconnect or re-register the MCP server if necessary; reuse the existing connection key. Verify a download and the workflows you use on a working branch.
 
 ## Manual setup and recovery
 
@@ -145,12 +146,13 @@ When updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, i
 
 ### Upload
 
-`upload_github_image` accepts `{file?, repo, branch, path}`. The file is provided through `openai/fileParams`. Specify a repository (e.g. `your-name/example`), an existing branch and a relative image path. Missing branches are rejected; existing files are rejected by default.
+`upload_github_image` accepts `{file?, repo, branch, path}`. When `file` is supplied, the client passes it through `openai/fileParams` with required `file_id` and `download_url`. Specify a repository (e.g. `your-name/example`), an existing branch and a relative image path. Missing branches are rejected; existing files are rejected by default.
 
-For a client that can send a local binary file over HTTPS, omit `file`. The tool returns `upload_url`, `upload_token`, `method: "PUT"`, `expires_in: 300` and `max_bytes`. Before expiry, send the raw file bytes to that URL with the Authorization header `Bearer <upload_token>`. For example, using runtime-provided variables (never print or log the token):
+For a client that can send a local binary file over HTTPS, omit `file`. The tool returns `upload_url`, `upload_token`, `method: "PUT"`, `expires_in: 300` and `max_bytes`. Before expiry, send the raw file bytes to that URL with the Authorization header `Bearer <upload_token>`. For example, in a POSIX shell with tracing disabled (`set +x`), use runtime-provided variables and pass the authorization header through standard input rather than curl's command arguments. Never print or log the token:
 
 ```sh
-curl --fail --request PUT --header "Authorization: Bearer $UPLOAD_TOKEN" --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
+printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
+  curl --disable --fail --request PUT --header @- --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
 ```
 
 The destination and optional conversion/replacement conditions are fixed by the signed grant. The PUT response contains the usual commit and image metadata; issuing a grant alone does not save anything. If it expires, request another grant. The grant is not a strictly single-use token; the create-only and expected blob SHA checks still apply. Do not automatically retry a replacement after a conflict.
@@ -159,7 +161,7 @@ The destination and optional conversion/replacement conditions are fixed by the 
 
 Both upload and import accept an optional `transform` object (the same conversion options as the transform tool, including required `format`). For example, set `path` to `assets/hero.webp` and `transform` to `{"format":"webp","width":1200,"quality":85}`. With Images enabled, the input limit is 20 MB and the saved output limit is 5 MB. Only the final image is committed; failed conversions do not save files.
 
-Successful operations return both text and MCP `structuredContent`.
+Successful MCP operations return both text and MCP `structuredContent`. Direct PUT returns JSON with the same save metadata.
 
 Uploads and downloads support PNG, WebP, JPEG (.jpg/.jpeg), GIF, AVIF, APNG, ICO and ICNS, up to 5,000,000 bytes. The actual format must match the extension (APNG may use `.apng` or `.png`); ordinary transfers do not convert images.
 
@@ -191,7 +193,7 @@ Output formats: WebP, AVIF, JPEG, PNG and GIF. Resize, adjust quality and colors
 - `background: "#ffffff"`: fill transparent areas with white.
 - `fit: "cover"`, `gravity: "auto"`: crop using automatic point-of-interest detection.
 
-See the tool schema and [Cloudflare Images binding documentation](https://developers.cloudflare.com/images/optimization/binding/) for supported options and defaults. Maximum input is 20 MB; maximum output is 5 MB. The response includes the destination, commit SHA, image SHA-256, original and converted sizes and reduction ratio. No image content is returned by the transform tool, and no intermediate files are stored persistently.
+See the tool schema and [Cloudflare Images binding documentation](https://developers.cloudflare.com/images/optimization/binding/) for supported options and defaults. Maximum input is 20 MB; maximum output is 5 MB. The response includes the destination, commit SHA, Git blob SHA, image SHA-256, original and converted sizes and reduction ratio (which can be negative if the output grows). No image content is returned by the transform tool, and no intermediate files are stored persistently.
 
 ### Replace an existing image
 
@@ -205,7 +207,11 @@ All three write tools accept optional `expected_blob_sha`. Only use it for an ex
 | HTTP 400 (server URL) | MCP URL origin matches MCP_BASE_URL |
 | Authorization failure | Connection key and client reauthorization |
 | Repository access failure | PAT expiration, resource owner, repository selection, Contents permission and allowed owners |
-| Missing write tools | Client tool refresh, PAT configuration and Images binding (for transforms) |
+| Missing tools or new arguments | Refresh the client's tool definitions; reconnect if necessary. Verify deployed version and Images binding (for transforms) |
+| Write rejected | PAT Contents: Read and write, destination branch and path |
+| Direct PUT HTTP 401 or expired authorization | Request a new grant; verify the connection and destination, do not log the token |
+| Direct PUT HTTP 429 | Respect the Retry-After header; obtain a fresh grant if needed |
+| Destination exists or blob SHA mismatch | Confirm the intended replacement and destination's current blob SHA before retrying |
 | Reauthorization required | OAuth KV binding and client connection state |
 
 Restrict PAT permissions and never record credentials or signed URLs in logs, command arguments, repositories or chat. Public GitHub repositories may be readable outside the PAT's selected repository list, so restrict allowed owners as well. Image download URLs must use HTTPS; local/internal hostnames, IP literals and redirects are rejected, but resolved DNS addresses are not validated. Do not operate this server as a public multi-user service.

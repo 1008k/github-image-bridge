@@ -44,9 +44,9 @@ Cloudflare Imagesを利用し、WebP・AVIFへの変換、リサイズ、AI背�
 
 画像の追加・変換では、画像バイナリをモデルのツール引数や結果に載せる必要がありません。クラウド側で処理し、コミットSHA・blob SHA・SHA-256などのコンパクトなメタデータを返します。
 
-Museでの利用例では、324,342バイトの画像をBase64テキストとしてGitHub APIへ渡す場合、432,456文字になります。Image Bridgeではファイル参照またはURLを渡し、メタデータを受け取ります。別の変換では262,878バイトから65,150バイトに縮小し、変換画像をモデルへ返さず完了しました。これらは実測したトークン削減量や料金ではなく、実際の効果はクライアントの実装に依存します。
+Museでの利用例では、324,342バイトの画像をBase64テキストとしてGitHub APIへ渡す場合、432,456文字になります。Image Bridgeではファイル参照、直接取得可能なHTTPS URL、またはHTTPSによるバイナリ転送を利用し、メタデータを受け取ります。別の変換では262,878バイトから65,150バイトに縮小し、変換画像をモデルへ返さず完了しました。これらは実測したトークン削減量や料金ではなく、実際の効果はクライアントの実装に依存します。
 
-目視確認には通常の画像取得を、同一性や容量の確認には画像データを返さないメタデータ取得を利用できます。
+目視確認には通常の画像取得を、同一性や容量の確認には画像データを返さないメタデータ取得を利用できます。形式・サイズ・Git blob SHA・SHA-256を確認できます。
 
 ## こんなことができます
 
@@ -87,13 +87,13 @@ Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付
 
 | AIクライアント | カスタムリモートMCP | AIによるデプロイ | Image Bridgeの動作確認 |
 | --- | --- | --- | --- |
-| [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 確認済み | 従来版で追加・取得・変換を確認 |
-| Muse | 対応 | 確認済み | 従来版で全4ツール・メタデータ取得・変換付きURL追加を確認 |
+| [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 確認済み | 全4ツール（v1.0.0〜） |
+| Muse | 対応 | 確認済み | 全4ツール（v1.0.0〜） |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 | 未確認 |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | 対応（利用条件あり） | 未確認 | 未確認 |
 | [Grok](https://docs.grok.com/grok/connectors) | 対応 | 不可（検証環境にCloudflare操作手段なし） | 従来版でOAuth・ツール発見・画像取得を確認。生成画像の追加は未確認 |
 
-カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。2026年12月時点でGeminiのカスタムアプリは米国の対象個人ユーザー・英語環境に限定されています。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。AIによるデプロイは、CLIまたはGitHub・Cloudflareの操作手段が利用できる環境での検証結果です。利用者による認可・機密情報の設定は必要です。別のAIやCLIで導入したサーバーにも接続できます。バージョン別の検証状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
+カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。2026年12月時点でGeminiのカスタムアプリは米国の対象個人ユーザー・英語環境に限定されています。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。AIによるデプロイは、CLIまたはGitHub・Cloudflareの操作手段が利用できる環境での検証結果です。利用者による認可・機密情報の設定は必要です。別のAIやCLIで導入したサーバーにも接続できます。表のバージョンは全4ツールの基本動作を確認した最初のImage Bridgeのバージョンを示します。バージョン別の検証状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
 
 表にないMCPクライアントも含め、動作確認の報告を歓迎します。利用したクライアント名とバージョン、Image Bridgeのバージョン、デプロイ・接続・各ツールの結果を [GitHub Issues](https://github.com/1008k/github-image-bridge/issues) でお知らせください。
 
