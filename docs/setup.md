@@ -18,13 +18,13 @@ Agents should inspect their available environment and permissions:
 - With Cloudflare API access, follow [direct API deployment](#direct-api-deployment) and the deployment configuration steps.
 - Otherwise, guide the user through local CLI deployment and assist with client registration afterward.
 
-A dedicated Cloudflare integration is not required. Confirm whether to connect, update, or create a new instance before changing an existing deployment.
+No dedicated Cloudflare integration is required; confirm whether to connect, update, or create a new instance before changing an existing deployment.
 
 Generate a cryptographically random connection key (256 bits recommended) and register it as `MCP_ACCESS_SECRET` if secure generation, storage and handoff are possible. Otherwise, guide the user to generate and save a valid key and enter it through a secure local secrets file or the Cloudflare dashboard for an existing Worker. The user should also register the PAT directly if no secure input channel is available.
 
 Do not request GitHub PATs or Cloudflare credentials in chat. Avoid handing off the connection key through chat; only consider this in a private conversation if the user explicitly requests it and understands retention and access risks. Rotate exposed keys.
 
-On completion, report the MCP URL including `/mcp`, how the user can access their saved key, connection steps and any remaining tasks or checks. Do not generate or change keys merely to connect an existing server.
+On completion, report the MCP URL including `/mcp`, how the user can access their saved key, connection steps and any remaining tasks or checks.
 
 ## Install with the CLI
 
@@ -82,7 +82,7 @@ Use the Worker HTTPS URL and its connection key (`MCP_ACCESS_SECRET`), not the G
 3. Enter the connection key on the authorization page. The page supports English and Japanese and allows retrying an incorrect key.
 4. Authorize `mcp:read`; also grant `mcp:write` for uploads and transformations.
 
-Start with a download, then test URL imports, file uploads (if supported), and transformations on an existing working branch. Do not redeploy or rotate the key just to add or reconnect a client.
+Start with a download, then test URL imports, file uploads (if supported), and transformations on an existing working branch. Do not redeploy, generate or rotate a key just to add or reconnect a client.
 
 ## Updating
 
@@ -126,13 +126,13 @@ When updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, i
 
 Both upload and import accept an optional `transform` object (the same conversion options as the transform tool, including required `format`). For example, set `path` to `assets/hero.webp` and `transform` to `{"format":"webp","width":1200,"quality":85}`. With Images enabled, the input limit is 20 MB and the saved output limit is 5 MB. Only the final image is committed; failed conversions do not save files.
 
-Successful operations return MCP `structuredContent` alongside the existing text representation. Downloads also return standard MCP `image` content.
+Successful operations return both text and MCP `structuredContent`.
 
-Uploads and downloads support PNG, WebP, JPEG (.jpg/.jpeg), GIF, AVIF, APNG, ICO and ICNS, up to 5,000,000 bytes. APNG may use .apng or .png. The actual format must match the extension. No conversion takes place during ordinary transfers.
+Uploads and downloads support PNG, WebP, JPEG (.jpg/.jpeg), GIF, AVIF, APNG, ICO and ICNS, up to 5,000,000 bytes. The actual format must match the extension (APNG may use `.apng` or `.png`); ordinary transfers do not convert images.
 
 ### Download
 
-`download_github_image` accepts `{repo, path, ref?, metadata_only?}`. Set `metadata_only: true` to receive format, size and SHA-256 of the actual bytes without image content. The default branch is used when ref is omitted. The tool reads binary data via the GitHub Contents Raw API within the configured owner and PAT permissions, validates format and size, and returns MCP image content. It does not create a ChatGPT file ID. Display and editing support depend on the client.
+`download_github_image` accepts `{repo, path, ref?, metadata_only?}`. The default branch is used when `ref` is omitted. The tool reads binary data via the GitHub Contents Raw API within the configured owner and PAT permissions, validates format and size, and returns MCP image content unless `metadata_only: true` is set to receive only format, size and SHA-256 of the actual bytes. It does not create a ChatGPT file ID. Display and editing support depend on the client.
 
 ### Transform
 
