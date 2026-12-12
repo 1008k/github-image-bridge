@@ -24,7 +24,18 @@ Generate a cryptographically random connection key (256 bits recommended) and re
 
 Do not request GitHub PATs or Cloudflare credentials in chat. Avoid handing off the connection key through chat; only consider this in a private conversation if the user explicitly requests it and understands retention and access risks. Rotate exposed keys.
 
-On completion, report the MCP URL including `/mcp`, how the user can access their saved key, connection steps and any remaining tasks or checks.
+### Installation handoff
+
+When finishing the installation attempt, distinguish completed steps, remaining steps and verification results. Provide the following information so the user can complete any manual work. Do not regenerate or reset credentials that are already configured.
+
+- If a PAT is still needed, provide the direct [prefilled PAT creation form](https://github.com/settings/personal-access-tokens/new?name=GitHub+Image+Bridge&description=Image+transfer+and+transformation+via+MCP&contents=write) and the resource owner, repositories, expiration and Contents permission to select.
+- If a connection key is still needed, provide the generation command below and secure storage instructions. Otherwise, explain how to access the saved key or use the key the user configured.
+- A direct link to the deployed Worker's settings in the Cloudflare dashboard, using the confirmed account and Worker name.
+- Missing secret names and required values: actual Worker HTTPS origin for `MCP_BASE_URL`, comma-separated allowed owners for `GITHUB_ALLOWED_OWNERS`, fine-grained PAT for `GITHUB_TOKEN`, and connection key for `MCP_ACCESS_SECRET`. Explain secure entry without displaying actual PAT or key values.
+- The actual health check URL (including `/health`) and its result, explicitly marking unverified checks.
+- MCP registration name (GitHub Image Bridge), actual endpoint (including `/mcp`), Streamable HTTP and OAuth, required scopes and connection key entry instructions. If client registration cannot be performed directly, guide the user through it.
+
+If an actual URL cannot yet be determined, for example because the Worker has not been created, explain how to obtain it and what remains to be done rather than guessing.
 
 ## Install with the CLI
 
