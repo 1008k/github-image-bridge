@@ -87,13 +87,13 @@ Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `open
 
 | AI client | Custom remote MCP | AI-assisted deployment | Image Bridge verification |
 | --- | --- | --- | --- |
-| [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | Supported | Verified | Upload, download and transform tested on an earlier version |
-| Muse | Supported | Verified | All four tools, metadata-only download and import with conversion tested on an earlier version |
+| [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | Supported | Verified | All four tools (since v1.0.0) |
+| Muse | Supported | Verified | All four tools (since v1.0.0) |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Supported | Not tested | Not tested |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | Supported with availability restrictions | Not tested | Not tested |
 | [Grok](https://docs.grok.com/grok/connectors) | Supported | Unavailable (no Cloudflare access in tested setup) | OAuth, tool discovery and image download verified on an earlier version; generated-image upload not verified |
 
-Custom MCP availability may depend on the plan, region or account settings. As of December 2026, Gemini custom apps are limited to eligible US users with personal accounts using English. Remote MCP support alone does not guarantee attachment upload or image display. AI-assisted deployment reflects tested environments with CLI access or equivalent GitHub and Cloudflare access. User authorization and secure credential entry are still required. Clients can also connect to a server deployed by another agent or via the CLI. See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
+Custom MCP availability may depend on the plan, region or account settings. As of December 2026, Gemini custom apps are limited to eligible US users with personal accounts using English. Remote MCP support alone does not guarantee attachment upload or image display. AI-assisted deployment reflects tested environments with CLI access or equivalent GitHub and Cloudflare access. User authorization and secure credential entry are still required. Clients can also connect to a server deployed by another agent or via the CLI. The version in the table indicates the first Image Bridge version in which basic operation of all four tools was verified. See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
 
 Compatibility reports are welcome, including for MCP clients not listed here. Share the client name and version, Image Bridge version, and deployment, connection and tool results in [GitHub Issues](https://github.com/1008k/github-image-bridge/issues).
 
