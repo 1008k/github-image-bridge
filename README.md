@@ -83,7 +83,7 @@ Custom MCP availability may depend on the plan, region or account settings. As o
 
 ## Setup
 
-Use your own GitHub and Cloudflare accounts and a remote MCP client. No fork required. Intended for single-user deployments; Cloudflare usage may incur charges.
+You need your own GitHub and Cloudflare accounts. You can get started with the free plans of both services. Ask an AI agent to help with installation or set it up yourself using the official Cloudflare CLI.
 
 ### Ask an AI agent
 
