@@ -26,7 +26,18 @@
 - 安全な経路がない場合は、利用者が[接続キーの条件](#workersのvariablesとsecretsを設定する)を満たすキーを安全な方法で生成・保存し、安全なローカルSecretファイルまたは既存WorkerのCloudflare Dashboardで設定する方法を案内してください。PATも安全な入力経路がない場合は利用者が直接登録します。
 - 接続キーを通常のチャットで受け渡すことは推奨しません。ほかの方法が利用できず、利用者が履歴への残存や第三者アクセスのリスクを理解して明示的に希望する場合に限り、非共有の会話で受け渡す選択肢があります。PATやCloudflareの認証情報はチャットで要求しないでください。接続キーが漏えいした可能性がある場合は変更してください。
 
-導入完了時は、MCP接続先URL（`/mcp`まで）、接続キーの保存先または利用者が設定したキーを使う旨、接続手順、未完了の設定や確認事項を伝えてください。
+### 導入結果と残作業の案内
+
+作業終了時は、完了した操作・未完了の操作・動作確認結果を区別し、利用者が残りの作業を進められるよう以下の情報を提示してください。設定済みの認証情報の再発行や再設定は不要です。
+
+- PATが未発行の場合は、[権限指定済みのPAT発行画面](https://github.com/settings/personal-access-tokens/new?name=GitHub+Image+Bridge&description=Image+transfer+and+transformation+via+MCP&contents=write)への直接リンクと、選択するResource owner・リポジトリ・有効期限・Contents権限。
+- 接続キーが未生成の場合は、後述の生成コマンドと安全な保存方法。生成済みの場合は保存先または利用者が設定したキーを使う旨。
+- デプロイしたWorkerのCloudflare Dashboard設定画面への直接リンク（確認したアカウントとWorker名を使用）。
+- 未設定のSecretsの名前と入力すべき内容。 `MCP_BASE_URL` は実際のWorkerのHTTPS origin、`GITHUB_ALLOWED_OWNERS` は許可Ownerのカンマ区切りリスト、`GITHUB_TOKEN` はFine-grained PAT、`MCP_ACCESS_SECRET` は接続キー。PATとキーの実値は表示せず、利用者が安全に入力する手順を案内。
+- 実際のヘルスチェックURL（`/health`まで）と確認結果。未確認なら未確認と明記。
+- MCP登録名（GitHub Image Bridge）、実際の接続先URL（`/mcp`まで）、Streamable HTTP・OAuth、必要なスコープと接続キーの入力手順。クライアントに直接登録できない場合は利用者に操作を案内。
+
+Workerが未作成など、実際のURLを確定できない場合は推測せず、残作業と確定方法を伝えてください。
 
 ## CLIでセットアップする
 
