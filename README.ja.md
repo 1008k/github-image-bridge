@@ -6,7 +6,7 @@
 
 AIとの会話で作った画像をそのままGitHubへ。リポジトリにある画像の確認や最適化も、AIとの作業の流れを止めずに行えます。
 
-GitHub Image Bridgeは、AIクライアントとGitHubをつなぐCloudflare Workers製の軽量なセルフホスト型MCPサーバーです。画像を手元にダウンロードしたり、別のツールで変換してアップロードし直したりする作業を省けます。
+GitHub Image Bridgeは、AIクライアントとGitHubをつなぐCloudflare Workers製の軽量なセルフホスト型MCPサーバーです。画像の転送・変換をクラウド側で処理するため、手作業を減らし、画像バイナリをテキストとしてモデルに渡すことによるトークン消費も抑えられます。
 
 [導入する](#サーバーのセットアップ) · [依頼例](#こんなことができます) · [セットアップガイド](docs/setup.ja.md)
 
@@ -34,7 +34,7 @@ flowchart LR
   class H bridge
 ```
 
-追加時に変換を指定すると、最終画像だけをコミットします。既定では既存ファイルを保持し、差し替えを明示した場合のみ保存先の現在のGit blob SHAを指定して更新できます。
+追加時に変換を指定すると、最終画像だけをコミットします。既定では既存ファイルを上書きしません。差し替えは明示した場合のみ可能です。
 
 ## Cloudflare Imagesで画像を最適化
 
@@ -44,22 +44,30 @@ Cloudflare Imagesを利用し、WebP・AVIFへの変換、リサイズ、AI背�
 
 画像の追加・変換では、画像バイナリをモデルのツール引数や結果に載せる必要がありません。クラウド側で処理し、コミットSHA・blob SHA・SHA-256などのコンパクトなメタデータを返します。
 
-Museでの利用例では、324,342バイトの画像をBase64テキストとしてGitHub APIへ渡す場合、432,456文字になります。Image Bridgeではファイル参照またはURLを渡し、メタデータを受け取ります。別の変換では262,878バイトから65,150バイトに縮小し、変換画像をモデルへ返さず完了しました。これらは実測したトークン削減量や料金ではなく、実際の効果はクライアントの実装に依存します。
+Image Bridgeではファイル参照、直接取得可能なHTTPS URL、またはHTTPSによるバイナリ転送を利用し、メタデータを受け取ります。Museでの利用例：
 
-目視確認には通常の画像取得を、同一性や容量の確認には画像データを返さないメタデータ取得を利用できます。
+- 画像転送：324,342バイトの画像はBase64にすると432,456文字（計算値）。Image Bridgeなら画像をテキストに変換せずに転送できます。
+- 画像変換：262,878バイトから65,150バイトに縮小（実測値）。変換画像をモデルへ返さず完了しました。
+
+トークン削減量や料金は未計測で、実際の効果はクライアントの実装に依存します。
+
+目視確認には通常の画像取得を、同じ画像かどうかや容量の確認には画像データを返さないメタデータ取得を利用できます。形式・サイズ・Git blob SHA・SHA-256を確認できます。
 
 ## こんなことができます
 
+保存先は既存の作業ブランチです。以下の例では `your-name/example` の `feature/design` を想定しています。
+
 | 用途 | AIへの依頼例 |
 | --- | --- |
-| AIで作った画像を追加 | 「この生成画像を `your-name/example` の既存ブランチ `feature/design` に `assets/hero.png` として保存して」 |
-| 既存画像の差し替え | 「作業ブランチ上の画像を、この生成画像で差し替えて。現在のGit blob SHAを確認してから更新して」 |
+| AIで作った画像を追加 | 「この生成画像を `assets/hero.png` に保存して」 |
+| 記事のアイキャッチ・OGP画像 | 「この記事のアイキャッチを作って、1200×630pxのWebPに変換し、`articles/example-eyecatch.webp` を差し替えて」 |
+| 既存画像の差し替え | 「`assets/hero.png` をこの生成画像で差し替えて」 |
 | 既存画像の確認 | 「`your-name/example` の `assets/logo.png` を取得して、見た目を確認して」 |
-| Web向けに最適化 | 「`assets/hero.png` を幅1200px、品質85のWebPに変換して、既存ブランチ `feature/design` の `assets/hero.webp` に保存して」 |
-| 透過素材の作成 | 「`assets/product.jpg` の背景を除去して、既存ブランチ `feature/design` に `assets/product.png` として保存して」 |
-| Web上の画像を取り込む | 「この信頼できる画像の直接HTTPS URLから、既存の作業ブランチに `assets/reference.png` として保存して」 |
+| 複数サイズのアイコンを用意 | 「`assets/icon.png` を16・32・192・512px四方にリサイズして、サイズ別のPNGとして保存して」 |
+| 透過素材の作成 | 「`assets/product.jpg` の背景を除去して `assets/product.png` に保存して」 |
+| Web上の画像を取り込む | 「このURLの画像を `assets/reference.png` に保存して」 |
 
-リポジトリ名、ブランチ名、画像パスは実際の作業対象に置き換えてください。画像生成や見た目の確認はAIクライアントの機能に依存します。
+リポジトリ名、ブランチ名、画像パスは実際の作業対象に置き換えてください。画像生成や見た目の確認はAIクライアントの機能に依存します。URLからの取り込みには、信頼できる、リダイレクトや追加認証なしで直接取得できるHTTPS画像URLを指定してください。
 
 Cloudflare Imagesの主要な画像変換オプションに対応していますが、合成や透かしの追加など、未対応の機能もあります。詳しくは[Cloudflare Imagesの変換オプション](https://developers.cloudflare.com/images/optimization/features/)とMCPツール定義を参照してください。
 
@@ -83,23 +91,23 @@ Cloudflare Imagesの主要な画像変換オプションに対応しています
 
 ## 対応クライアント
 
-Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付画像の追加には `openai/fileParams` が必要です。ローカル実行環境を持つクライアントはHTTPSによるバイナリ直接転送も利用できます。目視確認にはMCP画像コンテンツへの対応が必要です。
+Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付画像の追加には `openai/fileParams` が必要です。添付ファイルの受け渡しに対応していないクライアントでも、実行環境からHTTPS PUTでファイルを送信できれば、生成・編集した画像を直接アップロードできます。目視確認にはMCP画像コンテンツへの対応が必要です。
 
 | AIクライアント | カスタムリモートMCP | AIによるデプロイ | Image Bridgeの動作確認 |
 | --- | --- | --- | --- |
-| [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 確認済み | 従来版で追加・取得・変換を確認 |
-| Muse | 対応 | 確認済み | 従来版で全4ツール・メタデータ取得・変換付きURL追加を確認 |
+| [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 確認済み | 全4ツール（v1.0.0〜） |
+| Muse | 対応 | 確認済み | 全4ツール（v1.0.0〜） |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 | 未確認 |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | 対応（利用条件あり） | 未確認 | 未確認 |
 | [Grok](https://docs.grok.com/grok/connectors) | 対応 | 不可（検証環境にCloudflare操作手段なし） | 従来版でOAuth・ツール発見・画像取得を確認。生成画像の追加は未確認 |
 
-カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。2026年12月時点でGeminiのカスタムアプリは米国の対象個人ユーザー・英語環境に限定されています。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。AIによるデプロイは、CLIまたはGitHub・Cloudflareの操作手段が利用できる環境での検証結果です。利用者による認可・機密情報の設定は必要です。別のAIやCLIで導入したサーバーにも接続できます。バージョン別の検証状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
+カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。2026年12月時点でGeminiのカスタムアプリは米国の対象個人ユーザー・英語環境に限定されています。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。AIによるデプロイは、CLIまたはGitHub・Cloudflareの操作手段が利用できる環境での検証結果です。利用者による認可・機密情報の設定は必要です。別のAIやCLIで導入したサーバーにも接続できます。表のバージョンは全4ツールの基本動作を確認した最初のImage Bridgeのバージョンを示します。バージョン別の検証状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
 
 表にないMCPクライアントも含め、動作確認の報告を歓迎します。利用したクライアント名とバージョン、Image Bridgeのバージョン、デプロイ・接続・各ツールの結果を [GitHub Issues](https://github.com/1008k/github-image-bridge/issues) でお知らせください。
 
 ## サーバーのセットアップ
 
-自分のGitHub・Cloudflareアカウントが必要ですが、どちらも無料プランから始められます。
+自分のGitHub・Cloudflareアカウントが必要ですが、どちらも無料プランから始められます。画像変換などの利用量や機能によってはCloudflareの料金が発生します（[Imagesの料金](https://developers.cloudflare.com/images/pricing/)）。
 
 ### AIエージェントに任せる
 
@@ -117,6 +125,8 @@ Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付
 | `import_github_image` | HTTPS URLから追加（変換も可） |
 | `download_github_image` | 画像またはメタデータを取得 |
 | `transform_github_image` | GitHub上の画像を変換して保存（別ブランチも可） |
+
+既存画像を差し替える場合は、保存先の現在のGit blob SHAを `expected_blob_sha` に指定します。AIに差し替えを依頼すれば、この確認と指定を行えます。
 
 PNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNSに対応。通常転送は最大5MB、変換前の入力は最大20MB。詳細は[ツールの使い方](docs/setup.ja.md#使い方)を参照してください。
 
