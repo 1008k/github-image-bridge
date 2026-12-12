@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: release-assets-${{ github.event.release.tag_name || inputs.tag }}
+  group: release-assets
   cancel-in-progress: false
 jobs:
   build:
@@ -54,7 +54,7 @@ jobs:
           test "$(find "$root/bundle" -type f | wc -l)" -eq 1
           mkdir release-assets
           cp "$root/bundle/oauth.js" "$root/worker.config.json" release-assets/
-          cp LICENSE release-assets/
+          cp LICENSE package.json release-assets/
           cd release-assets
           sha256sum oauth.js worker.config.json LICENSE > SHA256SUMS
       - uses: actions/upload-artifact@v7
@@ -74,11 +74,59 @@ jobs:
         with:
           name: deployment-files
           path: release-assets
-      - name: Attach deployment files
+      - name: Publish deployment files
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.tag }}
         run: |
           cd release-assets
           sha256sum --check SHA256SUMS
-          gh release upload "$TAG" oauth.js worker.config.json LICENSE SHA256SUMS --repo "$GITHUB_REPOSITORY"
+          files=(oauth.js worker.config.json LICENSE SHA256SUMS)
+          # Existing releases are the canonical source for a distribution mirror.
+          assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          present=0
+          for file in "${files[@]}"; do
+            if grep -Fxq "$file" <<< "$assets"; then
+              present=$((present + 1))
+            fi
+          done
+          if [[ "$present" == 0 ]]; then
+            gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY"
+          elif [[ "$present" == "${#files[@]}" ]]; then
+            for file in "${files[@]}"; do
+              gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file" --clobber
+            done
+          else
+            echo "Release has an incomplete set of deployment assets; inspect it before retrying." >&2
+            exit 1
+          fi
+          sha256sum --check SHA256SUMS
+      - name: Mirror latest release to dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName')
+          if [[ "$TAG" != "$latest" ]]; then
+            echo "Skipping dist: $TAG is not the latest release."
+            exit 0
+          fi
+          gh auth setup-git
+          git init -b dist mirror
+          cd mirror
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          existing=$(git ls-remote --heads origin refs/heads/dist)
+          if [[ -n "$existing" ]]; then
+            git fetch --depth=1 origin refs/heads/dist
+            git reset --hard FETCH_HEAD
+          fi
+          cp ../release-assets/{oauth.js,worker.config.json,LICENSE,SHA256SUMS,package.json} .
+          git add oauth.js worker.config.json LICENSE SHA256SUMS package.json
+          if git diff --cached --quiet; then
+            echo "dist already contains $TAG."
+          else
+            git commit -m "Publish deployment files for $TAG"
+            git push origin HEAD:refs/heads/dist
+          fi
