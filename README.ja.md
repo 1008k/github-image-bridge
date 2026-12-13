@@ -2,6 +2,8 @@
 
 [English](README.md) | 日本語
 
+<img src="assets/brand/logo-horizontal.webp" alt="GitHub Image Bridge" width="480">
+
 **AIからGitHubへ。GitHubからAIへ。**
 
 AIとの会話で作った画像をそのままGitHubへ。リポジトリにある画像の確認や最適化も、AIとの作業の流れを止めずに行えます。
