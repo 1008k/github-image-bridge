@@ -4,8 +4,8 @@ English | [日本語](README.ja.md)
 
 <img src="assets/brand/logo-horizontal.webp" alt="GitHub Image Bridge" width="480">
 
-**AI ⇔ GitHub = 😑**  
-**AI ⇔ Image Bridge ⇔ GitHub = 👌**
+**AI ⇄ GitHub = 😑**  
+**AI ⇄ Image Bridge ⇄ GitHub = 👌**
 
 Create images with your AI assistant, send them straight to GitHub, and optimize repository assets without leaving your AI workflow.
 
