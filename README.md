@@ -7,13 +7,13 @@ English | [日本語](README.ja.md)
 **AI ⇄ GitHub = 😑**  
 **AI ⇄ Image Bridge ⇄ GitHub = 👌**
 
-Create images with your AI assistant, send them straight to GitHub, and optimize repository assets without leaving your AI workflow.
+GitHub Image Bridge is a lightweight, self-hosted MCP server for transferring and transforming images between AI clients and GitHub.
 
-GitHub Image Bridge is a lightweight, self-hosted MCP server powered by Cloudflare Workers. It connects AI clients such as ChatGPT to GitHub for image transfer and optimization — no manual download, local conversion, or re-upload required. Processing image bytes in the cloud also avoids the token overhead of passing them to the model as text.
+Save AI-generated images, retrieve repository assets, resize images and convert formats without manually moving files. Image processing runs on Cloudflare Workers, reducing the token overhead of passing image binaries to the model as text.
 
-[Get started](#setup) · [Example prompts](#what-you-can-do) · [Setup guide](docs/setup.md)
+[Get started](#setup) · [Example prompts](#example-prompts) · [Setup guide](docs/setup.md)
 
-## Stop switching tools just to move an image
+## Automated image transfer
 
 ```mermaid
 flowchart LR
@@ -39,11 +39,11 @@ flowchart LR
 
 Optional conversion before saving commits only the final asset. Existing files are never overwritten by default. Replacement requires an explicit request.
 
-## Powered by Cloudflare Images
+## Optimize images when saving
 
 Ask your AI assistant to convert to WebP or AVIF, resize, remove backgrounds with AI, crop, adjust colors and more using Cloudflare Images. Optimize images as you add them and save the results directly to GitHub.
 
-## Move images, not tokens
+## Reduce unnecessary token usage
 
 Uploading and converting images does not require routing image binaries through the model's tool arguments or results. Image Bridge transfers and processes the bytes in the cloud and returns compact metadata, including commit SHA, blob SHA and SHA-256.
 
@@ -56,7 +56,7 @@ Token and cost savings were not measured and depend on the client implementation
 
 For visual review, download the image normally. For verification, request metadata only to receive the size, format, Git blob SHA and SHA-256 without image content.
 
-## What you can do
+## Example prompts
 
 Save images to an existing working branch. These examples assume `feature/design` in `your-name/example`.
 
