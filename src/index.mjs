@@ -157,12 +157,13 @@ export function makeServer(env) {
         ref: z.string().optional().describe("Branch, tag or commit; defaults to the default branch"),
         metadata_only: z.boolean().optional().describe("Return metadata only, without image bytes; use for verification instead of visual review")
       }),
-      outputSchema: downloadResultSchema,
+      // Keep multimodal content visible to clients that project schema-defined outputs.
+      // Validate metadata internally instead of advertising an output schema.
       annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true }
     }, async ({ repo, path, ref, metadata_only = false }) => {
       try {
         const image = await downloadGithubImage({ repo, path, ref }, env);
-        const result = resultContent({ repo, path, ref: ref ?? null, ...await imageMetadata(image) });
+        const result = resultContent(downloadResultSchema.parse({ repo, path, ref: ref ?? null, ...await imageMetadata(image) }));
         if (!metadata_only) result.content.push(imageToMcpContent(image));
         return result;
       } catch (error) {
