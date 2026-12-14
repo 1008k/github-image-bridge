@@ -2,15 +2,18 @@
 
 [English](README.md) | 日本語
 
-**AIからGitHubへ。GitHubからAIへ。**
+<img src="assets/brand/logo-horizontal.webp" alt="GitHub Image Bridge" width="480">
 
-AIとの会話で作った画像をそのままGitHubへ。リポジトリにある画像の確認や最適化も、AIとの作業の流れを止めずに行えます。
+**AI ⇄ GitHub = 😑**  
+**AI ⇄ Image Bridge ⇄ GitHub = 👌**
 
-GitHub Image Bridgeは、AIクライアントとGitHubをつなぐCloudflare Workers製の軽量なセルフホスト型MCPサーバーです。画像の転送・変換をクラウド側で処理するため、手作業を減らし、画像バイナリをテキストとしてモデルに渡すことによるトークン消費も抑えられます。
+GitHub Image Bridgeは、AIクライアントとGitHubの間で画像の転送・変換を行う、軽量なセルフホスト型MCPサーバーです。
 
-[導入する](#サーバーのセットアップ) · [依頼例](#こんなことができます) · [セットアップガイド](docs/setup.ja.md)
+AIで生成した画像の保存、リポジトリ内の画像の取得、リサイズや形式変換を、手動でファイルを受け渡すことなく実行できます。画像処理はCloudflare Workers上で完結するため、画像バイナリをテキストとしてモデルに渡すことによる余分なトークン消費も抑えられます。
 
-## AI駆動開発なのに、画像だけ手作業？
+[導入する](#サーバーのセットアップ) · [依頼例](#aiへの依頼例) · [セットアップガイド](docs/setup.ja.md)
+
+## 画像の受け渡しを自動化
 
 ```mermaid
 flowchart LR
@@ -36,11 +39,11 @@ flowchart LR
 
 追加時に変換を指定すると、最終画像だけをコミットします。既定では既存ファイルを上書きしません。差し替えは明示した場合のみ可能です。
 
-## Cloudflare Imagesで画像を最適化
+## 保存と同時に画像を最適化
 
 Cloudflare Imagesを利用し、WebP・AVIFへの変換、リサイズ、AI背景除去、トリミング、色調整などをAIへの依頼だけで実行できます。画像の追加と最適化を一度に行い、結果をGitHubに直接保存できます。
 
-## 画像の転送・変換でトークン消費を抑える
+## 余分なトークン消費を抑える
 
 画像の追加・変換では、画像バイナリをモデルのツール引数や結果に載せる必要がありません。クラウド側で処理し、コミットSHA・blob SHA・SHA-256などのコンパクトなメタデータを返します。
 
@@ -53,7 +56,7 @@ Image Bridgeではファイル参照、直接取得可能なHTTPS URL、また�
 
 目視確認には通常の画像取得を、同じ画像かどうかや容量の確認には画像データを返さないメタデータ取得を利用できます。形式・サイズ・Git blob SHA・SHA-256を確認できます。
 
-## こんなことができます
+## AIへの依頼例
 
 保存先は既存の作業ブランチです。以下の例では `your-name/example` の `feature/design` を想定しています。
 
@@ -87,6 +90,12 @@ Cloudflare Imagesの主要な画像変換オプションに対応しています
 >
 > — **ChatGPT（GPT-6.2）**
 
+> Grokで生成した画像を、Base64を経由せずGitHubの作業ブランチへ直接保存できたのが一番のメリットです。署名付きアップロードURLを利用するため、HTTPクライアントがあれば転送でき、画像変換もサーバー側で完結します。
+>
+> GitHub MCPを補完するツールとして役割が明確で、アイキャッチ画像の差し替えなどの定型作業にも組み込みやすいです。
+>
+> — **Grok**（AIエージェント）
+
 *実際の利用に基づくAIエージェントの生成コメントです。Museのコメントは従来版の利用時のものです。*
 
 ## 対応クライアント
@@ -99,9 +108,9 @@ Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付
 | Muse | 対応 | 確認済み | 全4ツール（v1.0.0〜） |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 | 未確認 |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | 対応（利用条件あり） | 未確認 | 未確認 |
-| [Grok](https://docs.grok.com/grok/connectors) | 対応 | 不可（検証環境にCloudflare操作手段なし） | 従来版でOAuth・ツール発見・画像取得を確認。生成画像の追加は未確認 |
+| [Grok](https://docs.grok.com/grok/connectors) | 対応 | 不可（検証環境にCloudflare操作手段なし） | 全4ツール（v1.2.0〜） |
 
-カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。2026年12月時点でGeminiのカスタムアプリは米国の対象個人ユーザー・英語環境に限定されています。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。AIによるデプロイは、CLIまたはGitHub・Cloudflareの操作手段が利用できる環境での検証結果です。利用者による認可・機密情報の設定は必要です。別のAIやCLIで導入したサーバーにも接続できます。表のバージョンは全4ツールの基本動作を確認した最初のImage Bridgeのバージョンを示します。バージョン別の検証状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
+カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。2026年12月時点でGeminiのカスタムアプリは米国の対象個人ユーザー・英語環境に限定されています。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。AIによるデプロイは、CLIまたはGitHub・Cloudflareの操作手段が利用できる環境での検証結果です。利用者による認可・機密情報の設定は必要です。別のAIやCLIで導入したサーバーにも接続できます。表のバージョンは記載した操作の動作を確認した最初のImage Bridgeのリリースを示します。バージョン別の検証状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
 
 表にないMCPクライアントも含め、動作確認の報告を歓迎します。利用したクライアント名とバージョン、Image Bridgeのバージョン、デプロイ・接続・各ツールの結果を [GitHub Issues](https://github.com/1008k/github-image-bridge/issues) でお知らせください。
 
