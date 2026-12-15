@@ -35,6 +35,8 @@ When finishing the installation attempt, distinguish completed steps, remaining 
 - The actual health check URL (including `/health`) and its result, explicitly marking unverified checks.
 - MCP registration name (GitHub Image Bridge), actual endpoint (including `/mcp`), Streamable HTTP and OAuth, required scopes and connection key entry instructions. If client registration cannot be performed directly, guide the user through it.
 
+Once deployment is complete, remind the user to save the actual MCP URL (including `/mcp`) and securely store the connection key (TOKEN) in a password manager or equivalent secure storage. Do not display the key in the handoff. These two values can be reused to connect additional MCP clients without redeploying.
+
 If an actual URL cannot yet be determined, for example because the Worker has not been created, explain how to obtain it and what remains to be done rather than guessing.
 
 ## Install with the CLI
@@ -75,7 +77,7 @@ Create a private local file named `secrets.deploy.json` using a secure editor:
 }
 ```
 
-Use the actual Worker HTTPS origin without a path and comma-separated allowed owners. All four settings are declared as secret bindings. Keep the file out of version control (ignored by this repository), restrict access to it, and remove it after deployment and verification succeed. Save the PAT and connection key separately in secure storage. Do not put real values in commands or chat. For an existing Worker, update individual values securely in the Cloudflare dashboard. If a PAT may have been exposed, revoke it and replace it. If a connection key may have been exposed, rotate it and reauthorize clients.
+Use the actual Worker HTTPS origin without a path and comma-separated allowed owners. All four settings are declared as secret bindings. Keep the file out of version control (ignored by this repository), restrict access to it, and remove it after deployment and verification succeed. Keep the connection key in secure storage for future client registrations. The PAT must remain valid in the Worker's secret binding but does not need to be retained for client registration. Do not put real values in commands or chat. For an existing Worker, update individual values securely in the Cloudflare dashboard. If a PAT may have been exposed, revoke it and replace it. If a connection key may have been exposed, rotate it and reauthorize clients.
 
 ### Deploy
 
@@ -87,7 +89,12 @@ The CLI provisions the OAuth KV and configures the Images and Rate Limit binding
 
 ## Connect an MCP client
 
-Use the Worker HTTPS URL and its connection key (`MCP_ACCESS_SECRET`), not the GitHub PAT.
+One deployment can serve multiple MCP clients for the same user. Keep the following two values for future registrations:
+
+- MCP URL: the Worker HTTPS endpoint including `/mcp`.
+- TOKEN: the connection key configured as `MCP_ACCESS_SECRET`. Store it securely, for example in a password manager, and enter it on the authorization page of each client.
+
+The GitHub PAT remains in the Worker and is not needed for client registration. TOKEN here means the connection key, not an OAuth access token or a temporary upload token.
 
 1. After configuration is applied, verify that `/health` returns HTTP 200. Versions before 1.1.1 return plain `ok` without a version.
 2. Register the Worker URL with `/mcp` appended in a Streamable HTTP and OAuth capable MCP client.

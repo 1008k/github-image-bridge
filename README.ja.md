@@ -118,6 +118,8 @@ Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付
 
 自分のGitHub・Cloudflareアカウントが必要ですが、どちらも無料プランから始められます。画像変換などの利用量や機能によってはCloudflareの料金が発生します（[Imagesの料金](https://developers.cloudflare.com/images/pricing/)）。
 
+一度デプロイすれば、同じMCP URLと接続キー（TOKEN）で複数のMCPクライアントから利用できます。[MCPクライアントへの接続](docs/setup.ja.md#mcpクライアントへの接続)を参照してください。
+
 ### AIエージェントに任せる
 
 > https://github.com/1008k/github-image-bridge/blob/main/docs/setup.ja.md に従って、私のCloudflare環境にGitHub Image Bridgeを導入し、MCPクライアントに登録してください。必要な認可や機密情報の設定は案内してください。
