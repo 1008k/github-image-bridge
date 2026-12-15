@@ -9,7 +9,7 @@ English | [日本語](README.ja.md)
 
 GitHub Image Bridge is a lightweight, self-hosted MCP server for transferring and transforming images between AI clients and GitHub.
 
-Save AI-generated images, retrieve repository assets, resize images and convert formats without manually moving files. Image processing runs on Cloudflare Workers, reducing the token overhead of passing image binaries to the model as text.
+Save AI-generated images, retrieve repository assets, resize images and convert formats without manually moving files. Image processing runs on Cloudflare Workers, so image binaries never pass through the model as text — depending on the operation, the data exchanged with the model can shrink by over 99%.
 
 [Get started](#setup) · [Example prompts](#example-prompts) · [Setup guide](docs/setup.md)
 
