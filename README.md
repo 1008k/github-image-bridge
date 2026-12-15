@@ -49,10 +49,10 @@ Uploading and converting images does not require routing image binaries through 
 
 Image Bridge accepts a file reference, a direct HTTPS URL or a binary HTTPS upload, and returns metadata. Examples from Muse workflows:
 
-- Image transfer: a 324,342-byte image would require 432,456 Base64 characters (calculated). Image Bridge transfers it without encoding it as text for the model.
-- Image conversion: 262,878 bytes became 65,150 bytes (observed), without returning the converted image to the model.
+- Metadata check: verifying a 37,126-byte image returned a 626-byte metadata-only response (measured). Passing the image itself as Base64 would take 49,504 characters (calculated).
+- Image transfer: a 324,342-byte image would require 432,456 Base64 characters (calculated). With Image Bridge, the tool arguments and response stay under 1 KB (measured), regardless of image size.
 
-Token and cost savings were not measured and depend on the client implementation.
+For operations that do not need to view the image itself, such as saving, replacing or verifying it, the data exchanged with the model can shrink by over 99%. Downloading an image for visual review still returns the image content. Actual token and cost savings depend on the client implementation.
 
 For visual review, download the image normally. For verification, request metadata only to receive the size, format, Git blob SHA and SHA-256 without image content.
 
