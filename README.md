@@ -124,6 +124,8 @@ Claude was verified for URL import, image retrieval and display, and transformat
 
 Gemini was verified for MCP connection, image metadata retrieval, URL import, image transformation and direct PUT authorization. The download tool call succeeded, but image display in chat and actual direct PUT uploads remain unverified. AI-assisted deployment remains untested for both clients.
 
+To test Image Bridge with an AI agent, follow the [shared test fixtures and verification guide](https://github.com/1008k/github-image-bridge/blob/test/image-bridge/fixtures/README.md). The guide identifies the existing test branch, expected results and safe output paths. Write tests require permission to write to the test repository.
+
 Compatibility reports are welcome, including for MCP clients not listed here. Share the client name and version, Image Bridge version, and deployment, connection and tool results in [GitHub Issues](https://github.com/1008k/github-image-bridge/issues).
 
 ## Setup
