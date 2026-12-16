@@ -165,16 +165,42 @@ test("GitHub file links preserve nested refs and encode path segments", () => {
   assert.equal(githubFileUrl("example-owner/images", "feature/icons", "assets/icon@2x.png"), "https://github.com/example-owner/images/blob/feature/icons/assets/icon%402x.png");
 });
 
-test("existing file error returns observed SHA without writing", async () => {
+test("conflicts report SHA only for verified regular files without writing", async () => {
   const sha = "a".repeat(40);
-  for (const existing of [{ type: "file", sha }, { type: "symlink", sha }, { type: "file", sha: "secret" }]) {
-    let calls = 0;
+  for (const [existing, mode, treeStatus, expected] of [
+    [{ type: "file", sha }, "100644", 200, sha],
+    [{ type: "file", sha }, "100755", 200, sha],
+    [{ type: "file", sha }, "120000", 200, undefined],
+    [{ type: "file", sha }, "160000", 200, undefined],
+    [{ type: "file", sha }, "100644", 503, undefined],
+    [{ type: "symlink", sha }, "120000", 200, undefined],
+    [{ type: "file", sha: "secret" }, "100644", 200, undefined]
+  ]) {
+    for (const expected_blob_sha of [undefined, "b".repeat(40)]) {
+      let treeCalls = 0;
+      await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", expected_blob_sha, fetchImpl: async (url, request) => {
+        assert.notEqual(request.method, "PUT");
+        if (url.includes("/branches/")) return Response.json(branchInfo);
+        if (url.includes("/git/trees/")) {
+          treeCalls++;
+          return Response.json({ tree: [{ path: "image.png", type: "blob", mode, sha }] }, { status: treeStatus });
+        }
+        return Response.json(existing);
+      } }), error => error.code === (expected_blob_sha ? "SHA_MISMATCH" : "FILE_EXISTS") && error.current_blob_sha === expected);
+      assert.equal(treeCalls, existing.type === "file" && existing.sha === sha ? 1 : 0);
+    }
+  }
+});
+
+test("upstream write server errors have unknown outcomes without retries", async () => {
+  for (const status of [408, 500, 502, 503, 504]) {
+    let writes = 0;
     await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", fetchImpl: async (url, request) => {
-      calls++;
-      assert.notEqual(request.method, "PUT");
-      return url.includes("/branches/") ? Response.json({ name: options.branch }) : Response.json(existing);
-    } }), error => error.code === "FILE_EXISTS" && error.current_blob_sha === (existing.type === "file" && existing.sha === sha ? sha : undefined));
-    assert.equal(calls, 2);
+      if (url.includes("/branches/")) return Response.json(branchInfo);
+      if (request.method === "PUT") { writes++; return new Response(null, { status }); }
+      return new Response(null, { status: 404 });
+    } }), { code: "GITHUB_WRITE_UNKNOWN", http_status: status });
+    assert.equal(writes, 1);
   }
 });
 

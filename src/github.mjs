@@ -56,6 +56,18 @@ async function verifyReplacementTree({ repo, path, treeSha, expectedBlobSha, hea
   }
 }
 
+// Only report a SHA corroborated by the branch's regular-file tree entry.
+async function verifiedConflictSha(existing, branchCheck, context) {
+  if (existing?.type !== "file" || typeof existing.sha !== "string" || !/^[a-f0-9]{40}$/.test(existing.sha)) return undefined;
+  try {
+    const branchInfo = await readGitHubObject(branchCheck, "GitHub branch check failed", "GITHUB_BRANCH_FAILED");
+    await verifyReplacementTree({ ...context, treeSha: branchInfo.commit?.commit?.tree?.sha, expectedBlobSha: existing.sha });
+    return existing.sha;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function uploadImageToGitHub(image, { path, repo, branch, allowedOwners = "", token, expected_blob_sha, fetchImpl = fetch }) {
   if (!token) throw new ImageBridgeError("GitHub token is not configured");
   validateDestination(image, { path, repo, branch, allowedOwners, expected_blob_sha });
@@ -73,17 +85,16 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
   const probe = await fetchForOperation(fetchImpl, url + "?ref=" + encodeURIComponent(branch), { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub destination check failed", "GITHUB_DESTINATION_FAILED");
   if (probe.status === 200) {
     if (expected_blob_sha === undefined) {
-      // Contents API can dereference links. This is only an observed SHA, not authorization
-      // to replace; the normal replacement checks must still run on any subsequent request.
+      // A conflict remains a conflict even when optional SHA verification fails.
       let existing;
       try { existing = await probe.json(); } catch { /* conflict still applies */ }
       throw new ImageBridgeError("Destination file already exists; refusing to overwrite", "FILE_EXISTS", {
-        current_blob_sha: existing?.type === "file" ? existing.sha : undefined
+        current_blob_sha: await verifiedConflictSha(existing, branchCheck, { repo, path, headers, fetchImpl })
       });
     }
     const existing = await readGitHubObject(probe, "GitHub destination check failed", "GITHUB_DESTINATION_FAILED");
     if (existing.type !== "file" || existing.sha !== expected_blob_sha) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file", "SHA_MISMATCH", {
-      current_blob_sha: existing.type === "file" ? existing.sha : undefined
+      current_blob_sha: await verifiedConflictSha(existing, branchCheck, { repo, path, headers, fetchImpl })
     });
     const branchInfo = await readGitHubObject(branchCheck, "GitHub branch check failed", "GITHUB_BRANCH_FAILED");
     await verifyReplacementTree({ repo, path, treeSha: branchInfo.commit?.commit?.tree?.sha, expectedBlobSha: expected_blob_sha, headers, fetchImpl });
@@ -107,6 +118,7 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
   } catch {
     throw new ImageBridgeError("GitHub upload outcome unknown; verify the destination before retrying", "GITHUB_WRITE_UNKNOWN");
   }
+  if (response.status >= 500 || response.status === 408) throw new ImageBridgeError("GitHub upload outcome unknown; verify the destination before retrying", "GITHUB_WRITE_UNKNOWN", { http_status: response.status });
   if (response.status !== (expected_blob_sha === undefined ? 201 : 200)) throw new ImageBridgeError(`GitHub upload failed: HTTP ${response.status}`, "GITHUB_WRITE_FAILED", { http_status: response.status });
   // A successful HTTP status confirms the write even if the response body is unavailable.
   // Missing commit/blob identifiers are already representable as null; do not retry the write.

@@ -203,7 +203,7 @@ Successful saves return `github_url`, a GitHub file link pinned to the saved com
 
 Operation errors include a machine-readable `code`, plus `http_status` or `current_blob_sha` when available. MCP errors retain human-readable text followed by a JSON details line; direct PUT errors retain the `error` field. `FILE_EXISTS`, `SHA_MISMATCH`, `EXT_MISMATCH` and other codes help distinguish failures. An observed SHA is not permission to overwrite or proof that a path is a regular file. Replace only when explicitly requested, with the existing destination checks; do not automatically retry a failed write.
 
-`GITHUB_WRITE_UNKNOWN` means the write outcome could not be established. Retrieve and verify the destination before retrying. If GitHub reports a successful write but its response body is unreadable, the save remains successful; unavailable `commit_sha` and `blob_sha` values are `null`, and the file URL points to the destination branch.
+`GITHUB_WRITE_UNKNOWN` means the write outcome could not be established. Retrieve and verify the destination before retrying. If GitHub reports a successful write but its response body is unreadable, the save remains successful; unavailable `commit_sha` and `blob_sha` values are `null`, and the file URL points to the destination branch. Conflict SHA hints are returned only when corroborated by a regular file in the Git tree. Direct PUT uses HTTP 409 for conflicts, 413 for size limits, 502 for upstream failures, 504 for identified upstream timeouts, and 400 for other input errors.
 
 ## Troubleshooting
 

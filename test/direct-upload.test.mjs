@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ImageBridgeError } from "../src/errors.mjs";
 import { prepareUpload, handleDirectUpload } from "../src/direct-upload.mjs";
 
 const now = 1_800_000_000_000;
@@ -64,9 +65,9 @@ test("不正な保存先・不正な形式・サイズ超過・メソッド・�
   await assert.rejects(prepareUpload({ ...destination, path: "../image.png" }, env, now), /path/);
   await assert.rejects(prepareUpload({ ...destination, expected_blob_sha: "bad" }, env, now), /SHA/);
   const grant = await prepareUpload(destination, env, now);
-  for (const body of ["not an image", new Uint8Array(5_000_001)]) {
+  for (const [body, status] of [["not an image", 400], [new Uint8Array(5_000_001), 413]]) {
     const res = await handleDirectUpload(request(grant, body), env, deps);
-    assert.equal(res.status, 400);
+    assert.equal(res.status, status);
   }
   assert.equal((await handleDirectUpload(new Request(grant.upload_url), env, deps)).status, 405);
   assert.equal((await handleDirectUpload(request(grant), { ...env, AUTH_RATE_LIMIT: { limit: async () => ({ success: false }) } }, deps)).status, 429);
@@ -136,4 +137,20 @@ test("direct PUT returns saved metadata only after a successful write", async ()
   });
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { commit_sha: "commit", github_url, width: 48, height: 32 });
+});
+
+test("direct PUT distinguishes conflict, upstream and timeout errors", async () => {
+  const grant = await prepareUpload(destination, env, now);
+  for (const [code, upstream, status] of [
+    ["FILE_EXISTS", undefined, 409], ["SHA_MISMATCH", undefined, 409],
+    ["GITHUB_WRITE_FAILED", 409, 409], ["GITHUB_WRITE_UNKNOWN", 503, 502],
+    ["GITHUB_WRITE_UNKNOWN", 504, 504], ["NETWORK_TIMEOUT", undefined, 504],
+    ["GITHUB_BRANCH_FAILED", 503, 502], ["TRANSFORM_FAILED", undefined, 502]
+  ]) {
+    const res = await handleDirectUpload(request(grant), env, {
+      now: () => now, upload: async () => { throw new ImageBridgeError("Operation failed", code, { http_status: upstream }); }
+    });
+    assert.equal(res.status, status);
+    assert.equal((await res.json()).code, code);
+  }
 });

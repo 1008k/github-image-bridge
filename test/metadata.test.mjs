@@ -13,6 +13,7 @@ test("reads only valid dimensions from the actual image bytes", async () => {
 
 test("omits unavailable, invalid, failed or timed-out metadata", async () => {
   for (const env of [{}, { IMAGES: {} },
+    { get IMAGES() { throw new Error("Unavailable binding"); } },
     { IMAGES: { info: async () => ({ width: 0, height: 42 }) } },
     { IMAGES: { info: async () => ({ width: "1200", height: 630 }) } },
     { IMAGES: { info: async () => { throw new Error("private upstream detail"); } } },
