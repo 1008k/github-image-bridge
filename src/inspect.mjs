@@ -15,7 +15,7 @@ function safeFileUrl(value) {
     throw new ImageBridgeError("Local or internal file addresses are not allowed");
   return u;
 }
-export async function readLimitedBytes(res, maxBytes = MAX_BYTES, signal) {
+export async function readLimitedBytes(res, maxBytes = MAX_BYTES, signal, operation = "Image body read failed") {
   const length = res.headers.get("content-length");
   if (length !== null && Number(length) > maxBytes) throw new ImageBridgeError("File exceeds the size limit");
   if (!res.body) throw new ImageBridgeError("File body is empty");
@@ -33,6 +33,9 @@ export async function readLimitedBytes(res, maxBytes = MAX_BYTES, signal) {
       if (size > maxBytes) throw new ImageBridgeError("File exceeds the size limit");
       parts.push(value);
     }
+  } catch (error) {
+    if (error instanceof ImageBridgeError) throw error;
+    throw new ImageBridgeError(operation);
   } finally {
     signal?.removeEventListener("abort", abort);
     // A stalled underlying source must not delay the abort response.
@@ -47,18 +50,19 @@ export async function readImage(value, { fetchImpl = fetch, maxBytes = MAX_BYTES
   if (typeof value !== "string" || !value.trim()) throw new ImageBridgeError("Missing image URL");
   const url = safeFileUrl(value);
   let res;
+  const signal = AbortSignal.timeout(15_000);
   try {
-    res = await fetchImpl(url.toString(), { redirect: "manual", signal: AbortSignal.timeout(15_000) });
+    res = await fetchImpl(url.toString(), { redirect: "manual", signal });
   } catch {
     throw new ImageBridgeError("Image download failed");
   }
   if (res.status >= 300 && res.status < 400) throw new ImageBridgeError(`File download redirect refused: HTTP ${res.status}`);
   if (!res.ok) throw new ImageBridgeError(`File download failed: HTTP ${res.status}`);
-  return readImageBody(res, { maxBytes });
+  return readImageBody(res, { maxBytes, signal, operation: "Image download body read failed" });
 }
 
-export async function readImageBody(res, { maxBytes = MAX_BYTES, signal } = {}) {
-  const data = await readLimitedBytes(res, maxBytes, signal);
+export async function readImageBody(res, { maxBytes = MAX_BYTES, signal, operation } = {}) {
+  const data = await readLimitedBytes(res, maxBytes, signal, operation);
   const size = data.length;
   const format = detectFormat(data);
   if (!format) throw new ImageBridgeError("Unsupported image format");

@@ -21,8 +21,11 @@ export async function transformGithubImage({ repo, path, ref, branch = ref, outp
   const token = githubToken(env);
   const source = await download({ repo, path, ref }, env, { maxBytes: MAX_CONVERSION_INPUT_BYTES });
   const converted = await convertImage(source, { format, quality, anim, ...transformOptions }, env);
-  const result = await upload(converted, { repo, path: output_path, branch, allowedOwners, token, expected_blob_sha });
-  return { ...result, source_path: path, ...conversionStats(source, converted), ...await imageDimensions(converted, env) };
+  const [result, dimensions] = await Promise.all([
+    upload(converted, { repo, path: output_path, branch, allowedOwners, token, expected_blob_sha }),
+    imageDimensions(converted, env)
+  ]);
+  return { ...result, source_path: path, ...conversionStats(source, converted), ...dimensions };
 }
 
 export function conversionStats(source, converted) {
@@ -43,7 +46,7 @@ export async function convertImage(source, { format, quality, anim, ...transform
     throw new ImageBridgeError("Image transformation failed");
   }
   if (!response.ok) throw new ImageBridgeError(`Image transformation failed: HTTP ${response.status}`);
-  const bytes = await readLimitedBytes(response);
+  const bytes = await readLimitedBytes(response, undefined, undefined, "Transformed image body read failed");
   const actualFormat = detectFormat(bytes);
   if (actualFormat !== format) throw new ImageBridgeError("Transformed image format does not match the requested format");
   const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");

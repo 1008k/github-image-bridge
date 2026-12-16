@@ -24,10 +24,15 @@ const destinationSchema = {
   expected_blob_sha: expectedBlobSha,
   branch: z.string().describe("Existing destination working branch; main is not selected automatically")
 };
+const imageDetailFields = {
+  github_url: z.string().optional(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional()
+};
 const saveResultFields = {
   repo: z.string(), branch: z.string(), path: z.string(),
   commit_sha: z.string().nullable(), blob_sha: z.string().nullable(),
-  size_bytes: z.number(), sha256: z.string(), format: z.string(), github_url: z.string().optional(), width: z.number().int().positive().optional(), height: z.number().int().positive().optional()
+  size_bytes: z.number(), sha256: z.string(), format: z.string(), ...imageDetailFields
 };
 const saveResultSchema = z.object({ ...saveResultFields, original_bytes: z.number().optional(), converted_bytes: z.number().optional(), reduction_ratio: z.number().optional() });
 // MCP output schemas use an object root. The tool returns either a saved image or a pending upload grant.
@@ -37,7 +42,7 @@ const uploadResultSchema = saveResultSchema.partial().extend({
 });
 const downloadResultSchema = z.object({
   repo: z.string(), path: z.string(), ref: z.string().nullable(),
-  format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string(), github_url: z.string().optional(), width: z.number().int().positive().optional(), height: z.number().int().positive().optional()
+  format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string(), ...imageDetailFields
 });
 const transformResultSchema = z.object({
   ...saveResultFields, source_path: z.string(), original_bytes: z.number(),
@@ -164,7 +169,8 @@ export function makeServer(env) {
     }, async ({ repo, path, ref, metadata_only = false }) => {
       try {
         const image = await downloadGithubImage({ repo, path, ref }, env, { includeFileUrl: true });
-        const result = resultContent(downloadResultSchema.parse({ repo, path, ref: ref ?? null, ...(image.github_url ? { github_url: image.github_url } : {}), ...await imageMetadata(image), ...await imageDimensions(image, env) }));
+        const [metadata, dimensions] = await Promise.all([imageMetadata(image), imageDimensions(image, env)]);
+        const result = resultContent(downloadResultSchema.parse({ repo, path, ref: ref ?? null, ...(image.github_url ? { github_url: image.github_url } : {}), ...metadata, ...dimensions }));
         if (!metadata_only) result.content.push(imageToMcpContent(image));
         return result;
       } catch (error) {

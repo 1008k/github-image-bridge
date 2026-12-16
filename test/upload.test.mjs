@@ -90,3 +90,15 @@ test("returns dimensions of the saved bytes, not requested dimensions", async ()
   } }, { read: async () => image, upload: async () => ({ commit_sha: "abc" }) });
   assert.deepEqual(result, { commit_sha: "abc", width: 42, height: 17 });
 });
+
+test("metadata inspection runs concurrently with the write", { timeout: 2000 }, async () => {
+  let release;
+  const inspectionStarted = new Promise(resolve => { release = resolve; });
+  const result = await uploadGithubImage(destination, { ...env, IMAGES: {
+    async info() { release(); return { width: 42, height: 17 }; }
+  } }, {
+    read: async () => image,
+    upload: async () => { await inspectionStarted; return { commit_sha: "abc" }; }
+  });
+  assert.deepEqual(result, { commit_sha: "abc", width: 42, height: 17 });
+});

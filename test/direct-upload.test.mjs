@@ -121,3 +121,19 @@ test("受信が停止しても認証期限に達したら中断する", { timeou
     assert.equal(cancelled, true);
   } finally { clearInterval(keepAlive); }
 });
+
+test("direct PUT returns saved metadata only after a successful write", async () => {
+  const configured = { ...env, IMAGES: { async info(stream) {
+    assert.deepEqual(new Uint8Array(await new Response(stream).arrayBuffer()), png);
+    return { width: 48, height: 32 };
+  } } };
+  const grant = await prepareUpload(destination, configured, now);
+  assert.equal(grant.github_url, undefined);
+  assert.equal(grant.width, undefined);
+  const github_url = "https://github.com/example-owner/images/blob/feature/images/image.png";
+  const res = await handleDirectUpload(request(grant), configured, {
+    now: () => now, upload: async () => ({ commit_sha: "commit", github_url })
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { commit_sha: "commit", github_url, width: 48, height: 32 });
+});

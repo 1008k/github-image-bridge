@@ -1,5 +1,5 @@
 // Optional inspection must not turn a successful transfer into a failure.
-// Images.info is a free operation; do not decode pixels or transform the image.
+// The deadline bounds response latency, not the underlying binding call, which has no abort option.
 export async function imageDimensions(image, env, timeoutMs = 3000) {
   if (typeof env.IMAGES?.info !== "function") return {};
   let timer;

@@ -34,6 +34,7 @@ export async function downloadGithubImage({ repo, path, ref }, env, {
   const token = githubToken(env);
   const url = `${API}/repos/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
   const fullUrl = ref === undefined ? url : url + "?ref=" + encodeURIComponent(ref);
+  const signal = AbortSignal.timeout(15_000);
   const response = await fetchForOperation(fetchImpl, fullUrl, {
     headers: {
       authorization: `Bearer ${token}`,
@@ -42,10 +43,10 @@ export async function downloadGithubImage({ repo, path, ref }, env, {
       "user-agent": "github-image-bridge"
     },
     redirect: "manual",
-    signal: AbortSignal.timeout(15_000)
+    signal
   }, "GitHub image download failed");
   if (response.status !== 200) throw new ImageBridgeError(`GitHub image download failed: HTTP ${response.status}`);
-  const bytes = await readLimitedBytes(response, maxBytes);
+  const bytes = await readLimitedBytes(response, maxBytes, signal, "GitHub image download body read failed");
   const format = detectFormat(bytes);
   if (!format) throw new ImageBridgeError("Unsupported image format");
   validateDestination({ format }, { repo, path, branch: ref ?? "main", allowedOwners });
