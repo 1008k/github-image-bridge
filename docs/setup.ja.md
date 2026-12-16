@@ -12,34 +12,11 @@
 
 ## AIエージェントによる導入
 
-エージェントは実行環境と権限を確認し、以下の経路から選択してください。Cloudflare専用の連携機能は必須ではありません。
-
-- 安全な対話端末でGitHub・npmにアクセスでき、cfを利用できる場合は、標準のCLIセットアップを使用します。
-- Cloudflare APIでデプロイできる場合は、[API経由のデプロイ](#api経由のデプロイ)に従い、ビルド済み成果物またはローカルビルドを利用します。
-- どちらも利用できない場合は、利用者の端末でCLIを実行する手順を案内し、デプロイ後のMCP登録を補助します。
-
-必要な認可や機密情報の設定は利用者に案内してください。既存環境がある場合は、接続・更新・新規作成のどれが必要かを確認し、意図しない上書きを避けてください。
-
-新規導入時は接続キーの生成・登録も作業に含めます。
-
-- 安全な生成・登録・受け渡しが可能なら、エージェントが暗号学的に安全な乱数で接続キーを生成し（256bit相当を推奨）、`MCP_ACCESS_SECRET` に登録します。利用者だけがアクセスできるパスワード管理ツールや記録されない対話端末などを利用し、再接続に備えて保存できるようにします。
-- 安全な経路がない場合は、利用者が[接続キーの条件](#workersのvariablesとsecretsを設定する)を満たすキーを安全な方法で生成・保存し、安全なローカルSecretファイルまたは既存WorkerのCloudflare Dashboardで設定する方法を案内してください。PATも安全な入力経路がない場合は利用者が直接登録します。
-- 接続キーを通常のチャットで受け渡すことは推奨しません。ほかの方法が利用できず、利用者が履歴への残存や第三者アクセスのリスクを理解して明示的に希望する場合に限り、非共有の会話で受け渡す選択肢があります。PATやCloudflareの認証情報はチャットで要求しないでください。接続キーが漏えいした可能性がある場合は変更してください。
+接続・更新・新規導入のどれが必要か確認します。安全な端末でCLIを使うか、Cloudflare APIを利用できる場合は[API経由のデプロイ](#api経由のデプロイ)を選びます。どちらも使えない場合は利用者の端末での操作を案内します。接続キーを安全に生成・保存できる場合は登録し、そうでなければ後述の設定手順を案内します。PATやCloudflareの認証情報をチャットで求めず、完了報告にキーを表示しません。
 
 ### 導入結果と残作業の案内
 
-作業終了時は、完了した操作・未完了の操作・動作確認結果を区別し、利用者が残りの作業を進められるよう以下の情報を提示してください。設定済みの認証情報の再発行や再設定は不要です。
-
-- PATが未発行の場合は、[権限指定済みのPAT発行画面](https://github.com/settings/personal-access-tokens/new?name=GitHub+Image+Bridge&description=Image+transfer+and+transformation+via+MCP&contents=write)への直接リンクと、選択するResource owner・リポジトリ・有効期限・Contents権限。
-- 接続キーが未生成の場合は、後述の生成コマンドと安全な保存方法。生成済みの場合は保存先または利用者が設定したキーを使う旨。
-- デプロイしたWorkerのCloudflare Dashboard設定画面への直接リンク（確認したアカウントとWorker名を使用）。
-- 未設定のSecretsの名前と入力すべき内容。 `MCP_BASE_URL` は実際のWorkerのHTTPS origin、`GITHUB_ALLOWED_OWNERS` は許可Ownerのカンマ区切りリスト、`GITHUB_TOKEN` はFine-grained PAT、`MCP_ACCESS_SECRET` は接続キー。PATとキーの実値は表示せず、利用者が安全に入力する手順を案内。
-- 実際のヘルスチェックURL（`/health`まで）と確認結果。未確認なら未確認と明記。
-- MCP登録名（GitHub Image Bridge）、実際の接続先URL（`/mcp`まで）、Streamable HTTP・OAuth、必要なスコープと接続キーの入力手順。クライアントに直接登録できない場合は利用者に操作を案内。
-
-デプロイ完了後は、実際のMCP URL（`/mcp`まで）を控え、接続キー（TOKEN）をパスワードマネージャーなどで安全に保管するよう案内してください。完了報告にキーの実値は表示しません。この2点で別のMCPクライアントにも再デプロイせず接続できます。
-
-Workerが未作成など、実際のURLを確定できない場合は推測せず、残作業と確定方法を伝えてください。
+完了・未完了・未検証の項目を区別します。実際のWorker設定画面とヘルスチェックURL・結果、MCP登録名（GitHub Image Bridge）、接続先と[接続手順](#mcpクライアントへの接続)を提示します。Secretsが未設定なら、後述のPAT発行画面・キー生成手順を参照し、必要な権限と入力内容を案内します。設定済みの認証情報は維持します。URLが不明なら確定方法を伝え、MCP URLとTOKENの安全な保管を案内します。
 
 ## CLIでセットアップする
 
@@ -153,72 +130,41 @@ APIから直接アップロードする場合、`workersDev: true` だけでは�
 
 ## 使い方
 
+詳細な引数はMCPツール定義、変換オプションは[Cloudflare Imagesの仕様](https://developers.cloudflare.com/images/optimization/binding/)を参照してください。
+
+| ツール | 基本引数・動作 |
+| --- | --- |
+| `upload_github_image` | `repo, branch, path, file?`。添付は `openai/fileParams`（`file_id`、`download_url`）、file省略時は直接PUT用認証を発行 |
+| `import_github_image` | `repo, branch, path, url`。リダイレクト・追加認証なしの信頼できるHTTPS URL |
+| `download_github_image` | `repo, path, ref?, metadata_only?`。ref省略時は既定ブランチ。通常は画像本体を返す |
+| `transform_github_image` | `repo, path, ref, output_path, format`。保存先branch指定可（既定はref）。元画像を保持 |
+
 ### GitHubへの画像追加
 
-MCPツール`upload_github_image`は`{file?, repo, branch, path}`を受け取ります。`file`は指定する場合に`openai/fileParams`で渡す画像情報（`file_id`と`download_url`が必須）、`repo`は対象リポジトリ（例:`your-name/example`）、`branch`は既存の作業ブランチ、`path`は保存先の相対パスです。ブランチが存在しない場合は拒否し、保存先にファイルがある場合も既定では拒否します。
-
-実行環境からローカルファイルをHTTPSで直接送信できる場合は、`file` を省略します。`upload_url`、`upload_token`、`method: "PUT"`、`expires_in: 300`、`max_bytes` が返るので、期限内にAuthorizationヘッダー `Bearer <upload_token>` を付けて画像バイナリをそのURLへPUTします。以下はトレースを無効にしたPOSIXシェル（`set +x`）での例です。実行環境内の変数を利用し、認証ヘッダーはcurlのコマンド引数ではなく標準入力から渡します。トークンを表示・記録しないでください。
+file省略時は署名付き認証（`upload_url`、`upload_token`、PUT、300秒、`max_bytes`）を発行します。発行だけでは保存されません。有効期限内にバイナリを送ります。シェルのトレースを無効にし、実行環境の変数から認証情報を渡してください。
 
 ```sh
 printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
   curl --disable --fail --request PUT --header @- --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
 ```
 
-保存先・変換・差し替え条件は署名で固定されます。PUTの応答にコミットSHAなどの通常の保存結果が返り、URL発行だけでは保存しません。期限切れなら再発行します。厳密な一回限りのトークンではありませんが、新規追加・blob SHA一致の制約は適用されます。競合後の差し替えを自動再試行しないでください。
-
-`import_github_image` は `{url, repo, branch, path}` を受け取り、同じ検証・保存処理を利用します。Workerから直接取得できる信頼済みのHTTPS画像URLを指定します。リダイレクトや追加認証ヘッダーには対応しません。URLを推測したり、署名付きURLをチャットへ貼り付けたりしないでください。画像の生成や各サービス独自のファイルID解決は行いません。非公開GitHubリポジトリのraw URLは認証なしではHTTP 404になることがあります。URL取得にGitHub PATは送信しないため、GitHub上の画像には変換ツールを利用してください。リダイレクトを伴うURLも利用できません。
-
-両追加ツールは任意の `transform` オブジェクトを受け付けます（変換ツールと同じ変換オプション、`format` 必須）。例：`path` を `assets/hero.webp`、`transform` を `{"format":"webp","width":1200,"quality":85}` に指定。Imagesが有効な場合、入力20MB・出力5MBが上限です。最終画像だけをコミットし、変換失敗時は保存しません。
-
-MCP操作の成功時はテキストとMCP標準の `structuredContent` を返します。直接PUTは同じ保存結果をJSONで返します。
-
-PNG、WebP、JPEG（`.jpg` / `.jpeg`）、GIF、AVIF、APNG、ICO、ICNSに対応します。通常のアップロード・取得は最大5,000,000バイトで、形式変換は行いません。実際の形式と拡張子を合わせてください（APNGは`.apng`と`.png`の両方に対応）。
+保存先・変換・差し替え条件は署名で固定されます。厳密な一回限りではなく、通常の競合確認を適用します。期限切れなら再発行します。非公開GitHubのraw URLは取得できない場合があります。URL取り込みにはPATを送らないため、リポジトリ内の画像変換を利用してください。
 
 ### GitHub画像取得
 
-読み取り専用ツール `download_github_image` は `{repo, path, ref?, metadata_only?}` を指定します。`ref` を省略するとリポジトリのデフォルトブランチから取得します。許可OwnerとPATの権限の範囲でRaw APIからバイナリを取得します。5MB制限・画像形式と拡張子の一致検証を適用します。
-
-通常は取得した画像をMCP標準の `image` コンテンツとして返します。`metadata_only: true` を指定すると実データの形式・サイズ・Git blob SHA（`blob_sha`）・SHA-256を返し、画像コンテンツは省略します。ChatGPTのファイルIDを発行する機能ではなく、形式ごとの表示・編集可否はクライアントに依存します。
+通常取得はMCP画像コンテンツを返します（ChatGPTのファイルIDではありません）。表示可否はクライアントに依存します。メタデータのみの取得では画像本体を省略します。
 
 ### GitHub画像変換
 
-`transform_github_image` はGitHub上の画像を取得し、Cloudflare Images Bindingで変換して既存の作業ブランチへ保存します。`ref` は取得元のブランチ・タグ・コミット、任意の `branch` は保存先です。`branch` の省略時は従来どおり `ref` を使用します。元画像は既定で保持します。
-
-```json
-{
-  "repo": "your-name/example",
-  "ref": "main",
-  "branch": "feature/optimize-images",
-  "path": "assets/example.png",
-  "output_path": "assets/example.webp",
-  "format": "webp",
-  "quality": 85,
-  "width": 1200
-}
-```
-
-出力形式はWebP、AVIF、JPEG、PNG、GIF。リサイズ、品質調整、背景除去、余白除去、切り抜き位置、色調整などの標準変換に対応します。代表的な指定例は次のとおりです。
-
-- `segment: "foreground"`：AI背景除去。透過を残す場合はWebPやPNGなどを指定します。
-- `trim: "border"`：余白の自動除去。
-- `background: "#ffffff"`：透過部分を白で塗りつぶす。
-- `fit: "cover"`、`gravity: "auto"`：注目点を自動判定して切り抜く。
-
-利用可能な引数はMCPツール定義、各オプションの挙動は[Cloudflare Imagesの仕様](https://developers.cloudflare.com/images/optimization/binding/)を参照してください。省略時の既定値や変換固有の制約はCloudflareに従います。変換元は最大20MB、変換後および通常転送は最大5MBです。
-
-変換結果として保存先、コミットSHA、Git blob SHA、画像のSHA-256、元サイズ、変換後サイズ、削減率（容量が増えた場合は負の値）を返しますが、画像データは返さず、中間ファイルも永続保存しません。
-
-`cloudflare.config.ts` の `IMAGES` Bindingを使用します。CloudflareアカウントでImagesの変換が利用可能であることが必要です。AI背景除去を含め、利用量に応じて[料金](https://developers.cloudflare.com/images/pricing/)が発生する場合があります。
+追加・取り込み時も `transform` を指定できます。例：`{"format":"webp","width":1200,"quality":85}`。最終画像だけを保存し、変換失敗時は書き込みません。変換出力はWebP、AVIF、JPEG、PNG、GIF。通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS（最大5MB）、変換入力は最大20MB、出力は5MBです。拡張子と実形式は一致させます（APNGは.pngも可）。
 
 ### 既存画像の差し替え
 
-3つの書き込みツールは任意の `expected_blob_sha` を受け付けます。差し替えを明示された場合のみ、保存先パス・保存先ブランチを指定した `download_github_image` の `metadata_only: true` またはGitHubのメタデータで現在の `blob_sha` を確認し、書き込みツールに指定してください。`sha256` とは別の値です。未作成・SHA不一致・競合時は拒否します。意図した差し替えか確認せず、SHAを自動取得し直して再試行しないでください。削除は不要です。
+書き込み先は既存ブランチ、既定は新規追加です。明示的な差し替え依頼がある場合だけ、保存先の現在の `blob_sha`（SHA-256ではない）を `expected_blob_sha` に指定します。削除は不要です。未作成・競合・通常ファイル以外は拒否します。SHAを更新して自動再試行しないでください。
 
-保存成功時は `github_url` としてGitHubのファイル閲覧URLを返します。コミットSHAが取得できる場合はそのコミットに固定します。画像取得時は指定refまたは取得できた既定ブランチの閲覧URLを返します。取得・保存結果にはImages.info()から取得できた実寸法 `width`・`height`（ピクセル）を追加します。未対応形式・Bindingなし・取得失敗時は省略します。透過情報は返しません。非公開ファイルの閲覧にはGitHubの権限が必要です。アップロード認証の発行だけでは保存されません。
+結果はMCPのテキスト・structuredContentまたは直接PUTのJSONで返します。ハッシュなどのメタデータ、取得可能な寸法・閲覧URLを含み、保存URLは可能ならコミットに固定します。非公開画像にはGitHub権限が必要です。変換結果には元・変換後の容量と削減率を含みます。
 
-操作エラーには `code` と、取得可能な場合は `http_status`・`current_blob_sha` が含まれます。MCPでは従来のメッセージにJSON形式の詳細行を追加し、直接PUTでは既存の `error` フィールドを維持します。`FILE_EXISTS`・`SHA_MISMATCH`・`EXT_MISMATCH` などで失敗を区別できます。観測したSHAは上書き許可や通常ファイルの保証ではありません。差し替えは明示された場合だけ既存の保存先検証を経て実行し、失敗した書き込みを自動再試行しないでください。
-
-`GITHUB_WRITE_UNKNOWN` は保存結果を確定できない通信失敗です。再試行前に保存先を取得して内容を確認してください。GitHubが保存成功を返した後に応答本文を取得できない場合、保存結果は成功として扱い、取得できなかった `commit_sha`・`blob_sha` は `null`、閲覧URLは保存先ブランチを指します。保存先SHAはGit Trees APIで通常ファイルかつ一致することを確認できた場合だけ返します。直接PUTの操作エラーは競合409、サイズ超過413、上流障害502、判別可能な上流タイムアウト504（その他の入力エラー400）を返します。
+エラーにはメッセージとJSON詳細（`code`、取得可能な `http_status`・確認済み `current_blob_sha`）を含みます。SHAは上書きの承認ではありません。`GITHUB_WRITE_UNKNOWN` の場合は再試行前に保存先を確認してください。保存成功後に応答が読めない場合、未取得のcommit/blob SHAはnullになります。直接PUTは競合409、サイズ413、上流障害502、判別可能なタイムアウト504、入力不正400を返します。
 
 ## トラブルシューティング
 

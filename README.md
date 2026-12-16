@@ -45,18 +45,9 @@ Ask your AI assistant to convert to WebP or AVIF, resize, remove backgrounds wit
 
 ## Reduce unnecessary token usage
 
-Uploading and converting images does not require routing image binaries through the model's tool arguments or results. Image Bridge transfers and processes the bytes in the cloud and returns compact metadata, including commit SHA, blob SHA and SHA-256.
+Image Bridge transfers and processes binary data on the server, returning compact metadata rather than Base64. In an earlier Muse test, a 324,342-byte image transfer used under 1 KB of tool arguments and results, versus 432,456 Base64 characters. Actual token and cost savings depend on the client.
 
-Image Bridge accepts a file reference, a direct HTTPS URL or a binary HTTPS upload, and returns metadata. Examples from Muse workflows:
-
-- Metadata check: verifying a 37,126-byte image returned a 626-byte metadata-only response (measured). Passing the image itself as Base64 would take 49,504 characters (calculated).
-- Image transfer: a 324,342-byte image would require 432,456 Base64 characters (calculated). With Image Bridge, the tool arguments and response stay under 1 KB (measured), regardless of image size.
-
-For operations that do not need to view the image itself, such as saving, replacing or verifying it, the data exchanged with the model can shrink by over 99%. Downloading an image for visual review still returns the image content. Actual token and cost savings depend on the client implementation.
-
-For visual review, download the image normally. For verification, request metadata only to receive the size, format, Git blob SHA and SHA-256 without image content.
-
-Download and save results also include image dimensions and a GitHub file URL when available. Operation errors include machine-readable codes.
+Normal downloads return image content for visual review. Metadata-only downloads return format, size and hashes; dimensions and GitHub file URLs are included when available.
 
 ## Example prompts
 
@@ -66,9 +57,7 @@ Save images to an existing working branch. These examples assume `feature/design
 | --- | --- |
 | Add AI-generated assets | "Save this generated image to `assets/hero.png`." |
 | Article cover and social preview images | "Create a cover image for this article, convert it to a 1200×630 WebP, and replace `articles/example-eyecatch.webp`." |
-| Replace an image | "Replace `assets/hero.png` with this generated image." |
 | Review existing images | "Retrieve `assets/logo.png` from `your-name/example` and check how it looks." |
-| Prepare icons in multiple sizes | "Resize `assets/icon.png` to 16×16, 32×32, 192×192 and 512×512, and save each size as a separate PNG." |
 | Prepare transparent assets | "Remove the background from `assets/product.jpg` and save a transparent PNG as `assets/product.png`." |
 | Import an image from the web | "Save the image at this URL to `assets/reference.png`." |
 
@@ -120,11 +109,11 @@ Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `open
 | [Gemini](https://support.google.com/gemini/answer/17209137) | Supported with availability restrictions | Not tested | Partially verified (direct upload and image display not verified) |
 | [Grok](https://docs.grok.com/grok/connectors) | Supported | Unavailable (no Cloudflare access in tested setup) | All four tools (since v1.2.0) |
 
-Custom MCP availability may depend on the plan, region or account settings. Remote MCP support alone does not guarantee attachment upload or image display. AI-assisted deployment reflects tested environments with CLI access or equivalent GitHub and Cloudflare access. User authorization and secure credential entry are still required. Clients can also connect to a server deployed by another agent or via the CLI. Versions in the table indicate the earliest release for which the listed operations were verified. See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
+Availability depends on plan, region and account settings. AI-assisted deployment requires suitable CLI or GitHub and Cloudflare access, plus user authorization. Versions in the table identify the first verified release; see [release notes](https://github.com/1008k/github-image-bridge/releases).
 
-Claude was verified for URL import, image retrieval and display, and transformation in public and private repositories, as well as SHA-guarded replacement and cross-branch saves. Display of an approximately 500 KB image succeeded; images over 2 MB remain untested. Direct PUT authorization succeeded, but the tested execution environment could not resolve the Worker hostname, preventing binary transfer. Other Claude execution environments remain untested.
+Claude: public/private imports, retrieval and display (~500 KB), transformations, SHA-guarded replacement and cross-branch saves verified. Images over 2 MB untested; PUT authorization succeeded but DNS resolution failed in the tested environment.
 
-Gemini was verified for MCP connection, image metadata retrieval, URL import, image transformation and direct PUT authorization. The download tool call succeeded, but image display in chat and actual direct PUT uploads remain unverified. AI-assisted deployment remains untested for both clients.
+Gemini: connection, metadata, import, transformation and PUT authorization verified; actual PUT and image display remain unverified.
 
 To test Image Bridge with an AI agent, follow the [shared test fixtures and verification guide](https://github.com/1008k/github-image-bridge/blob/test/image-bridge/fixtures/README.md). The guide identifies the existing test branch, expected results and safe output paths. Write tests require permission to write to the test repository.
 
