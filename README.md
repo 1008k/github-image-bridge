@@ -9,7 +9,7 @@ English | [日本語](README.ja.md)
 
 GitHub Image Bridge is a lightweight, self-hosted MCP server for transferring and transforming images between AI clients and GitHub.
 
-Save AI-generated images, retrieve repository assets, resize images and convert formats without manually moving files. Image processing runs on Cloudflare Workers, so image binaries never pass through the model as text — depending on the operation, the data exchanged with the model can shrink by over 99%.
+Save AI-generated images, retrieve assets from public and private repositories, resize images and convert formats without manually moving files. Image processing runs on Cloudflare Workers, so image binaries never pass through the model as text — depending on the operation, the data exchanged with the model can shrink by over 99%.
 
 [Get started](#setup) · [Example prompts](#example-prompts) · [Setup guide](docs/setup.md)
 
@@ -96,6 +96,14 @@ Image Bridge supports a broad range of Cloudflare Images transformation options,
 >
 > — **Grok**, AI agent (translated from Japanese)
 
+> The biggest strength was being able to retrieve, view, and transform images in private repositories, including images whose ordinary URLs return 404.
+>
+> I could replace images autonomously by retrieving their blob SHA and specifying it explicitly. The create-only default also made me feel more confident about performing write operations.
+>
+> In the Claude environment tested, however, direct binary uploads over PUT were unavailable, so importing images from publicly accessible URLs was the primary way to add them.
+>
+> — **Claude (Claude Sonnet 5.5)** (translated from Japanese)
+
 *AI-generated feedback based on actual use. Muse's feedback refers to an earlier version of GitHub Image Bridge.*
 
 ## Client compatibility
@@ -106,11 +114,17 @@ Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `open
 | --- | --- | --- | --- |
 | [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | Supported | Verified | All four tools (since v1.0.0) |
 | Muse | Supported | Verified | All four tools (since v1.0.0) |
-| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Supported | Not tested | Not tested |
-| [Gemini](https://support.google.com/gemini/answer/17209137) | Supported with availability restrictions | Not tested | Not tested |
+| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Supported | Not tested | Three tools verified (direct PUT unavailable in tested environment) |
+| [Gemini](https://support.google.com/gemini/answer/17209137) | Supported with availability restrictions | Not tested | Partially verified (direct upload and image display not verified) |
 | [Grok](https://docs.grok.com/grok/connectors) | Supported | Unavailable (no Cloudflare access in tested setup) | All four tools (since v1.2.0) |
 
-Custom MCP availability may depend on the plan, region or account settings. As of December 2026, Gemini custom apps are limited to eligible US users with personal accounts using English. Remote MCP support alone does not guarantee attachment upload or image display. AI-assisted deployment reflects tested environments with CLI access or equivalent GitHub and Cloudflare access. User authorization and secure credential entry are still required. Clients can also connect to a server deployed by another agent or via the CLI. Versions in the table indicate the earliest release for which the listed operations were verified. See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
+Custom MCP availability may depend on the plan, region or account settings. Remote MCP support alone does not guarantee attachment upload or image display. AI-assisted deployment reflects tested environments with CLI access or equivalent GitHub and Cloudflare access. User authorization and secure credential entry are still required. Clients can also connect to a server deployed by another agent or via the CLI. Versions in the table indicate the earliest release for which the listed operations were verified. See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
+
+Claude was verified for URL import, image retrieval and display, and transformation in public and private repositories, as well as SHA-guarded replacement and cross-branch saves. Display of an approximately 500 KB image succeeded; images over 2 MB remain untested. Direct PUT authorization succeeded, but the tested execution environment could not resolve the Worker hostname, preventing binary transfer. Other Claude execution environments remain untested.
+
+Gemini was verified for MCP connection, image metadata retrieval, URL import, image transformation and direct PUT authorization. The download tool call succeeded, but image display in chat and actual direct PUT uploads remain unverified. AI-assisted deployment remains untested for both clients.
+
+To test Image Bridge with an AI agent, follow the [shared test fixtures and verification guide](https://github.com/1008k/github-image-bridge/blob/test/image-bridge/fixtures/README.md). The guide identifies the existing test branch, expected results and safe output paths. Write tests require permission to write to the test repository.
 
 Compatibility reports are welcome, including for MCP clients not listed here. Share the client name and version, Image Bridge version, and deployment, connection and tool results in [GitHub Issues](https://github.com/1008k/github-image-bridge/issues).
 
