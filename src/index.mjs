@@ -8,6 +8,7 @@ import { downloadGithubImage, imageToMcpContent, imageMetadata } from "./downloa
 import { transformGithubImage, conversionFormats, MAX_CONVERSION_INPUT_BYTES } from "./convert.mjs";
 import { formats } from "./formats.mjs";
 import { MAX_BYTES } from "./inspect.mjs";
+import { githubFileUrl } from "./github.mjs";
 const supportedFormats = Object.keys(formats).map(format => format.toUpperCase()).join(", ");
 const transferLimit = MAX_BYTES / 1_000_000;
 const fileSpec = z.strictObject({
@@ -26,7 +27,7 @@ const destinationSchema = {
 const saveResultFields = {
   repo: z.string(), branch: z.string(), path: z.string(),
   commit_sha: z.string().nullable(), blob_sha: z.string().nullable(),
-  size_bytes: z.number(), sha256: z.string(), format: z.string()
+  size_bytes: z.number(), sha256: z.string(), format: z.string(), github_url: z.string().optional()
 };
 const saveResultSchema = z.object({ ...saveResultFields, original_bytes: z.number().optional(), converted_bytes: z.number().optional(), reduction_ratio: z.number().optional() });
 // MCP output schemas use an object root. The tool returns either a saved image or a pending upload grant.
@@ -36,7 +37,7 @@ const uploadResultSchema = saveResultSchema.partial().extend({
 });
 const downloadResultSchema = z.object({
   repo: z.string(), path: z.string(), ref: z.string().nullable(),
-  format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string()
+  format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string(), github_url: z.string().optional()
 });
 const transformResultSchema = z.object({
   ...saveResultFields, source_path: z.string(), original_bytes: z.number(),
@@ -163,7 +164,7 @@ export function makeServer(env) {
     }, async ({ repo, path, ref, metadata_only = false }) => {
       try {
         const image = await downloadGithubImage({ repo, path, ref }, env);
-        const result = resultContent(downloadResultSchema.parse({ repo, path, ref: ref ?? null, ...await imageMetadata(image) }));
+        const result = resultContent(downloadResultSchema.parse({ repo, path, ref: ref ?? null, ...(ref === undefined ? {} : { github_url: githubFileUrl(repo, ref, path) }), ...await imageMetadata(image) }));
         if (!metadata_only) result.content.push(imageToMcpContent(image));
         return result;
       } catch (error) {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateDestination, uploadImageToGitHub, githubToken } from "../src/github.mjs";
+import { validateDestination, uploadImageToGitHub, githubToken, githubFileUrl } from "../src/github.mjs";
 
 const image = { bytes: new Uint8Array([137,80,78,71,13,10,26,10]), size_bytes: 8, sha256: "abc", format: "png" };
 const rootTree = "1".repeat(40);
@@ -159,4 +159,8 @@ test("差し替え先の実体をツリーで確認し、特殊ファイルや�
     else await assert.rejects(operation, /regular directory/);
     assert.equal(saved, mode === "040000");
   }
+});
+
+test("GitHub file links preserve nested refs and encode path segments", () => {
+  assert.equal(githubFileUrl("example-owner/images", "feature/icons", "assets/icon@2x.png"), "https://github.com/example-owner/images/blob/feature/icons/assets/icon%402x.png");
 });

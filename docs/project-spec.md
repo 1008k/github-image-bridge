@@ -32,6 +32,8 @@ MCPクライアントと指定のGitHubリポジトリの間で、利用者に�
 - MCPツール `download_github_image` は `repo`、`path`、任意の `ref` を入力とし、GitHub Contents Raw APIから画像を取得してMCP `image`コンテンツを返す。`ref` 省略時はデフォルトブランチを使う。実データのSHA-256とGit blob SHAを返し、`metadata_only: true` の場合は画像コンテンツを返さない。
 - MCPツール `transform_github_image` は `repo`、`path`、`ref`、`output_path`、`format` を必須入力とする。任意の出力・画像変換オプション（リサイズ、背景除去、余白除去、回転、色調整など）をCloudflare Images Bindingへ渡し、既存ブランチへ保存する。取得元の `ref` と保存先の任意の `branch` を分離し、省略時は従来どおり `ref` を保存先とする。元画像は明示的なSHA指定による同一パスの差し替えを除いて保持する。
 
+- 保存成功時はGitHubのファイル閲覧URLを返す。取得時はrefが明示された場合に返す。保存時は有効なコミットSHAがあれば固定リンクとし、一時アップロード認証の発行だけでは返さない。外部通信・画像変換の例外は機密情報を含まない操作別のエラーにする。
+
 ## 4. 今回やらないこと
 
 - 共有ホスティング・複数ユーザーサービス化。

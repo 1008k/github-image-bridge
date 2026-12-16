@@ -1,9 +1,14 @@
-import { ImageBridgeError } from "./errors.mjs";
+import { ImageBridgeError, fetchForOperation } from "./errors.mjs";
 import { extensions } from "./formats.mjs";
 const API = "https://api.github.com";
 
 function encodePath(path) {
   return path.split("/").map(encodeURIComponent).join("/");
+}
+
+// Links contain only validated repository coordinates, never credentials.
+export function githubFileUrl(repo, ref, path) {
+  return `https://github.com/${repo}/blob/${encodePath(ref)}/${encodePath(path)}`;
 }
 
 export function validateImageLocation({ path, repo, allowedOwners = "" }) {
@@ -27,7 +32,7 @@ async function verifyReplacementTree({ repo, path, treeSha, expectedBlobSha, hea
   const parts = path.split("/");
   for (let i = 0; i < parts.length; i++) {
     if (!/^[a-f0-9]{40}$/.test(treeSha ?? "")) throw new ImageBridgeError("Invalid GitHub destination tree");
-    const response = await fetchImpl(`${API}/repos/${repo}/git/trees/${treeSha}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+    const response = await fetchForOperation(fetchImpl, `${API}/repos/${repo}/git/trees/${treeSha}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub tree check failed");
     if (response.status !== 200) throw new ImageBridgeError(`GitHub tree check failed: HTTP ${response.status}`);
     const tree = await response.json();
     if (tree.truncated || !Array.isArray(tree.tree)) throw new ImageBridgeError("Incomplete GitHub destination tree");
@@ -52,10 +57,10 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
     "user-agent": "github-image-bridge"
   };
   // ブランチが存在することを確認し、既定ブランチへのフォールバックを防ぐ。
-  const branchCheck = await fetchImpl(`${API}/repos/${repo}/branches/${encodeURIComponent(branch)}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  const branchCheck = await fetchForOperation(fetchImpl, `${API}/repos/${repo}/branches/${encodeURIComponent(branch)}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub branch check failed");
   if (branchCheck.status !== 200) throw new ImageBridgeError(`GitHub branch check failed: HTTP ${branchCheck.status}`);
   // SHAを指定した場合だけ既存ファイルの更新を許可する。
-  const probe = await fetchImpl(url + "?ref=" + encodeURIComponent(branch), { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  const probe = await fetchForOperation(fetchImpl, url + "?ref=" + encodeURIComponent(branch), { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub destination check failed");
   if (probe.status === 200) {
     if (expected_blob_sha === undefined) throw new ImageBridgeError("Destination file already exists; refusing to overwrite");
     const existing = await probe.json();
@@ -76,10 +81,10 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
     branch,
     ...(expected_blob_sha === undefined ? {} : { sha: expected_blob_sha })
   });
-  const response = await fetchImpl(url, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  const response = await fetchForOperation(fetchImpl, url, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub upload failed");
   if (response.status !== (expected_blob_sha === undefined ? 201 : 200)) throw new ImageBridgeError(`GitHub upload failed: HTTP ${response.status}`);
   const result = await response.json();
-  return { repo, branch, path, commit_sha: result.commit?.sha ?? null, blob_sha: result.content?.sha ?? null, size_bytes: image.size_bytes, sha256: image.sha256, format: image.format };
+  return { repo, branch, path, github_url: githubFileUrl(repo, /^[a-f0-9]{40}$/.test(result.commit?.sha ?? "") ? result.commit.sha : branch, path), commit_sha: result.commit?.sha ?? null, blob_sha: result.content?.sha ?? null, size_bytes: image.size_bytes, sha256: image.sha256, format: image.format };
 }
 
 export function githubToken(env) {

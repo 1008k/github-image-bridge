@@ -1,4 +1,4 @@
-import { ImageBridgeError } from "./errors.mjs";
+import { ImageBridgeError, fetchForOperation } from "./errors.mjs";
 import { detectFormat, formats } from "./formats.mjs";
 import { readLimitedBytes, MAX_BYTES } from "./inspect.mjs";
 import { githubToken, validateDestination, validateImageLocation } from "./github.mjs";
@@ -34,7 +34,7 @@ export async function downloadGithubImage({ repo, path, ref }, env, {
   const token = githubToken(env);
   const url = `${API}/repos/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
   const fullUrl = ref === undefined ? url : url + "?ref=" + encodeURIComponent(ref);
-  const response = await fetchImpl(fullUrl, {
+  const response = await fetchForOperation(fetchImpl, fullUrl, {
     headers: {
       authorization: `Bearer ${token}`,
       accept: "application/vnd.github.raw+json",
@@ -43,7 +43,7 @@ export async function downloadGithubImage({ repo, path, ref }, env, {
     },
     redirect: "manual",
     signal: AbortSignal.timeout(15_000)
-  });
+  }, "GitHub image download failed");
   if (response.status !== 200) throw new ImageBridgeError(`GitHub image download failed: HTTP ${response.status}`);
   const bytes = await readLimitedBytes(response, maxBytes);
   const format = detectFormat(bytes);
