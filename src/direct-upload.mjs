@@ -53,7 +53,7 @@ function operationStatus(error) {
   if (["FILE_EXISTS", "SHA_MISMATCH", "FILE_NOT_FOUND"].includes(error.code) || error.code === "GITHUB_WRITE_FAILED" && error.http_status === 409) return 409;
   if (error.code === "NETWORK_TIMEOUT") return 504;
   if (["GITHUB_WRITE_UNKNOWN", "GITHUB_TREE_FAILED", "GITHUB_BRANCH_FAILED", "GITHUB_DESTINATION_FAILED", "GITHUB_WRITE_FAILED", "TRANSFORM_FAILED"].includes(error.code)) {
-    return error.http_status === 504 ? 504 : 502;
+    return error.timed_out || [408, 504].includes(error.http_status) ? 504 : 502;
   }
   return 400;
 }

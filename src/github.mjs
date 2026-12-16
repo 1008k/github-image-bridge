@@ -41,11 +41,11 @@ async function readGitHubObject(response, operation, code) {
 async function verifyReplacementTree({ repo, path, treeSha, expectedBlobSha, headers, fetchImpl }) {
   const parts = path.split("/");
   for (let i = 0; i < parts.length; i++) {
-    if (!/^[a-f0-9]{40}$/.test(treeSha ?? "")) throw new ImageBridgeError("Invalid GitHub destination tree");
+    if (!/^[a-f0-9]{40}$/.test(treeSha ?? "")) throw new ImageBridgeError("Invalid GitHub destination tree", "GITHUB_TREE_FAILED");
     const response = await fetchForOperation(fetchImpl, `${API}/repos/${repo}/git/trees/${treeSha}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub tree check failed", "GITHUB_TREE_FAILED");
     if (response.status !== 200) throw new ImageBridgeError(`GitHub tree check failed: HTTP ${response.status}`, "GITHUB_TREE_FAILED", { http_status: response.status });
     const tree = await readGitHubObject(response, "GitHub tree check failed", "GITHUB_TREE_FAILED");
-    if (tree.truncated || !Array.isArray(tree.tree)) throw new ImageBridgeError("Incomplete GitHub destination tree");
+    if (tree.truncated || !Array.isArray(tree.tree)) throw new ImageBridgeError("Incomplete GitHub destination tree", "GITHUB_TREE_FAILED");
     const entry = tree.tree.find(item => item.path === parts[i]);
     if (i === parts.length - 1) {
       if (entry?.type !== "blob" || !["100644", "100755"].includes(entry.mode) || entry.sha !== expectedBlobSha) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file", "SHA_MISMATCH");
@@ -113,10 +113,11 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
     ...(expected_blob_sha === undefined ? {} : { sha: expected_blob_sha })
   });
   let response;
+  const signal = AbortSignal.timeout(15_000);
   try {
-    response = await fetchForOperation(fetchImpl, url, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub upload failed", "GITHUB_WRITE_FAILED");
+    response = await fetchImpl(url, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "manual", signal });
   } catch {
-    throw new ImageBridgeError("GitHub upload outcome unknown; verify the destination before retrying", "GITHUB_WRITE_UNKNOWN");
+    throw new ImageBridgeError("GitHub upload outcome unknown; verify the destination before retrying", "GITHUB_WRITE_UNKNOWN", { timed_out: signal.aborted });
   }
   if (response.status >= 500 || response.status === 408) throw new ImageBridgeError("GitHub upload outcome unknown; verify the destination before retrying", "GITHUB_WRITE_UNKNOWN", { http_status: response.status });
   if (response.status !== (expected_blob_sha === undefined ? 201 : 200)) throw new ImageBridgeError(`GitHub upload failed: HTTP ${response.status}`, "GITHUB_WRITE_FAILED", { http_status: response.status });

@@ -1,8 +1,9 @@
 // Only explicitly authored operation errors are safe to return to MCP clients.
 export class ImageBridgeError extends Error {
-  constructor(message, code = "IMAGE_OPERATION_FAILED", { current_blob_sha, http_status } = {}) {
+  constructor(message, code = "IMAGE_OPERATION_FAILED", { current_blob_sha, http_status, timed_out } = {}) {
     super(message);
     this.code = code;
+    if (timed_out === true) this.timed_out = true;
     if (/^[a-f0-9]{40}$/.test(current_blob_sha ?? "")) this.current_blob_sha = current_blob_sha;
     if (Number.isInteger(http_status) && http_status >= 100 && http_status <= 599) this.http_status = http_status;
   }

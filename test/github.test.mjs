@@ -141,7 +141,7 @@ test("差し替え先の実体をツリーで確認し、特殊ファイルや�
       if (url.includes("/branches/")) return Response.json(branchInfo);
       if (url.includes("/git/trees/")) return Response.json(tree);
       return Response.json({ type: "file", sha });
-    } }), /Incomplete/);
+    } }), { code: "GITHUB_TREE_FAILED", message: "Incomplete GitHub destination tree" });
   }
   for (const mode of ["040000", "120000"]) {
     let saved = false;
@@ -240,4 +240,15 @@ test("unreadable replacement preflight responses prevent writes", async () => {
       return stage === "destination" ? new Response("invalid") : Response.json({ type: "file", sha });
     } }), { code: ({ branch: "GITHUB_BRANCH_FAILED", destination: "GITHUB_DESTINATION_FAILED", tree: "GITHUB_TREE_FAILED" })[stage] });
   }
+});
+
+test("write deadline expiry preserves unknown outcome and timeout classification", async t => {
+  t.mock.method(AbortSignal, "timeout", () => AbortSignal.abort());
+  let writes = 0;
+  await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", fetchImpl: async (url, request) => {
+    if (url.includes("/branches/")) return Response.json(branchInfo);
+    if (request.method === "PUT") { writes++; request.signal.throwIfAborted(); }
+    return new Response(null, { status: 404 });
+  } }), { code: "GITHUB_WRITE_UNKNOWN", timed_out: true });
+  assert.equal(writes, 1);
 });

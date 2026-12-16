@@ -144,7 +144,9 @@ test("direct PUT distinguishes conflict, upstream and timeout errors", async () 
   for (const [code, upstream, status] of [
     ["FILE_EXISTS", undefined, 409], ["SHA_MISMATCH", undefined, 409],
     ["GITHUB_WRITE_FAILED", 409, 409], ["GITHUB_WRITE_UNKNOWN", 503, 502],
-    ["GITHUB_WRITE_UNKNOWN", 504, 504], ["NETWORK_TIMEOUT", undefined, 504],
+    ["GITHUB_WRITE_UNKNOWN", 504, 504], ["GITHUB_WRITE_UNKNOWN", 408, 504],
+    ["GITHUB_WRITE_UNKNOWN", undefined, 502], ["GITHUB_TREE_FAILED", undefined, 502],
+    ["NETWORK_TIMEOUT", undefined, 504],
     ["GITHUB_BRANCH_FAILED", 503, 502], ["TRANSFORM_FAILED", undefined, 502]
   ]) {
     const res = await handleDirectUpload(request(grant), env, {
@@ -153,4 +155,13 @@ test("direct PUT distinguishes conflict, upstream and timeout errors", async () 
     assert.equal(res.status, status);
     assert.equal((await res.json()).code, code);
   }
+});
+
+test("direct PUT reports a known write deadline expiry as 504 without losing the unknown outcome", async () => {
+  const grant = await prepareUpload(destination, env, now);
+  const res = await handleDirectUpload(request(grant), env, {
+    now: () => now, upload: async () => { throw new ImageBridgeError("Write outcome unknown", "GITHUB_WRITE_UNKNOWN", { timed_out: true }); }
+  });
+  assert.equal(res.status, 504);
+  assert.equal((await res.json()).code, "GITHUB_WRITE_UNKNOWN");
 });
