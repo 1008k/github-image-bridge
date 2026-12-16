@@ -121,7 +121,7 @@ Compatibility reports are welcome, including for MCP clients not listed here. Sh
 
 ## Setup
 
-Get started with your own GitHub and Cloudflare accounts on free plans. Cloudflare charges may apply depending on usage; see [Images pricing](https://developers.cloudflare.com/images/pricing/).
+You need your own GitHub and Cloudflare accounts. Free plans are sufficient for both. Cloudflare charges may apply depending on usage; see [Images pricing](https://developers.cloudflare.com/images/pricing/).
 
 Deploy once and connect multiple MCP clients using the same MCP URL and connection key (TOKEN). See [connecting an MCP client](docs/setup.md#connect-an-mcp-client).
 
@@ -144,7 +144,14 @@ Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare C
 
 When you explicitly request a replacement, your AI assistant can retrieve the destination file's current Git blob SHA and pass it as `expected_blob_sha`.
 
-Supports PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS. Ordinary transfers: up to 5 MB. Conversion input: up to 20 MB. Compositing and watermark overlays are not supported. See [tool usage](docs/setup.md#tools) for details.
+| Item | Specification |
+| --- | --- |
+| Supported image formats | PNG, WebP, JPEG, GIF, AVIF, APNG, ICO, ICNS |
+| Ordinary transfers | Up to 5 MB |
+| Image conversion | Up to 20 MB input, 5 MB output |
+| Conversion output formats | WebP, AVIF, JPEG, PNG, GIF |
+
+Compositing and watermark overlays are not supported. See [tool usage](docs/setup.md#tools) for details.
 
 ## License
 

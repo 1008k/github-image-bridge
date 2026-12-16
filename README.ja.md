@@ -121,7 +121,7 @@ Gemini：接続、メタデータ取得、取り込み、変換、直接PUTの�
 
 ## サーバーのセットアップ
 
-自分のGitHub・Cloudflareアカウントで、無料プランから始められます。利用量に応じたCloudflareの料金は[Imagesの料金](https://developers.cloudflare.com/images/pricing/)を参照してください。
+自分のGitHub・Cloudflareアカウントが必要です。どちらも無料プランで利用できます。利用量に応じたCloudflareの料金は[Imagesの料金](https://developers.cloudflare.com/images/pricing/)を参照してください。
 
 一度デプロイすれば、同じMCP URLと接続キー（TOKEN）で複数のMCPクライアントから利用できます。[MCPクライアントへの接続](docs/setup.ja.md#mcpクライアントへの接続)を参照してください。
 
@@ -144,7 +144,14 @@ Gemini：接続、メタデータ取得、取り込み、変換、直接PUTの�
 
 AIに既存画像の差し替えを明示的に依頼すると、保存先ファイルの現在のGit blob SHAを取得し、`expected_blob_sha` に指定できます。
 
-PNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNSに対応。通常転送は最大5MB、変換前の入力は最大20MB。合成・透かしの追加は未対応です。詳細は[ツールの使い方](docs/setup.ja.md#使い方)を参照してください。
+| 項目 | 仕様 |
+| --- | --- |
+| 対応画像形式 | PNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS |
+| 通常転送 | 最大5MB |
+| 画像変換 | 入力最大20MB・出力最大5MB |
+| 変換後の画像形式 | WebP、AVIF、JPEG、PNG、GIF |
+
+合成・透かしの追加は未対応です。詳細は[ツールの使い方](docs/setup.ja.md#使い方)を参照してください。
 
 ## ライセンス
 
