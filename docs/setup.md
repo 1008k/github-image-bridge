@@ -16,7 +16,7 @@ Confirm whether to connect, update or create an instance. Use the CLI with a sec
 
 ### Installation handoff
 
-Report completed, pending and unverified steps. Include the actual Worker settings link, health URL and result, MCP registration name (GitHub Image Bridge), endpoint and [connection instructions](#connect-an-mcp-client). For missing secrets, link to the PAT form and key-generation instructions below, and specify the necessary permissions and values without exposing credentials. Preserve configured secrets. If URLs are unknown, explain how to obtain them. Remind the user to save the MCP URL and TOKEN securely for reuse.
+Report completed, pending and unverified steps. Include direct links to the confirmed Worker's Cloudflare dashboard settings and `/health` URL with its result, plus the MCP registration name (GitHub Image Bridge), `/mcp` endpoint and [connection instructions](#connect-an-mcp-client). For a missing PAT, provide the direct prefilled creation link below and specify owner, repositories, expiration and Contents permission. For other missing secrets, give the names, required values and key-generation instructions without exposing credentials. Preserve configured secrets. If URLs are unknown, explain how to obtain them. Remind the user to save the MCP URL and TOKEN securely for reuse.
 
 ## Install with the CLI
 
@@ -156,13 +156,13 @@ Normal downloads return MCP image content, not a ChatGPT file ID. Visual support
 
 ### Transform
 
-Upload and import also accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
+Transformations require the Images Binding and a PAT with Contents: Read and write. Upload and import also accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
 
 ### Replace an existing image
 
-Writes target existing branches and create only by default. For explicitly requested replacements, retrieve the destination's current `blob_sha` (not SHA-256) and pass it as `expected_blob_sha`. No deletion is needed. Missing files, conflicts and nonregular paths are rejected. Never refresh the SHA and retry automatically.
+Writes target existing branches and create only by default. For explicitly requested replacements, retrieve the current `blob_sha` (not SHA-256) for the destination path and branch using `download_github_image` with `metadata_only: true` or GitHub metadata and pass it as `expected_blob_sha`. No deletion is needed. Missing files, conflicts and nonregular paths are rejected. Never refresh the SHA and retry automatically.
 
-Results contain hashes and metadata in MCP text/structuredContent or direct PUT JSON. Available dimensions and file links are optional; a saved commit link is pinned when possible. Private links require GitHub access. Conversion results include original and final sizes and reduction ratio.
+Results contain hashes and metadata in MCP text/structuredContent or direct PUT JSON. Optional fields are `width` and `height` (pixels) and `github_url`; saves link to the commit when available, otherwise the destination branch. No transparency field is returned. Private links require GitHub access. Conversion results include original and final sizes and reduction ratio.
 
 Errors include a readable message and JSON details (`code`, optional `http_status` and verified `current_blob_sha`). A SHA hint is not authorization. For `GITHUB_WRITE_UNKNOWN`, verify the destination before retrying. Confirmed saves with unreadable responses return null for unavailable commit/blob SHA. Direct PUT distinguishes conflict (409), size (413), upstream failure (502), identified timeout (504) and input errors (400).
 

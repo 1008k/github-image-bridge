@@ -16,7 +16,7 @@
 
 ### 導入結果と残作業の案内
 
-完了・未完了・未検証の項目を区別します。実際のWorker設定画面とヘルスチェックURL・結果、MCP登録名（GitHub Image Bridge）、接続先と[接続手順](#mcpクライアントへの接続)を提示します。Secretsが未設定なら、後述のPAT発行画面・キー生成手順を参照し、必要な権限と入力内容を案内します。設定済みの認証情報は維持します。URLが不明なら確定方法を伝え、MCP URLとTOKENの安全な保管を案内します。
+完了・未完了・未検証の項目を区別します。確認済みWorkerのCloudflare Dashboard設定画面と `/health` の直接リンク・確認結果、MCP登録名（GitHub Image Bridge）、`/mcp` の接続先と[接続手順](#mcpクライアントへの接続)を提示します。PATが未発行なら後述の入力済み発行フォームへの直接リンクと、Owner・リポジトリ・有効期限・Contents権限を案内します。他のSecretsが未設定なら、名前・必要な入力内容・キー生成手順を示し、認証情報の実値は表示しません。設定済みの認証情報は維持します。URLが不明なら確定方法を伝え、MCP URLとTOKENの安全な保管を案内します。
 
 ## CLIでセットアップする
 
@@ -156,13 +156,13 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
 
 ### GitHub画像変換
 
-追加・取り込み時も `transform` を指定できます。例：`{"format":"webp","width":1200,"quality":85}`。最終画像だけを保存し、変換失敗時は書き込みません。変換出力はWebP、AVIF、JPEG、PNG、GIF。通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS（最大5MB）、変換入力は最大20MB、出力は5MBです。拡張子と実形式は一致させます（APNGは.pngも可）。
+変換にはImages BindingとContents: Read and writeのPATが必要です。追加・取り込み時も `transform` を指定できます。例：`{"format":"webp","width":1200,"quality":85}`。最終画像だけを保存し、変換失敗時は書き込みません。変換出力はWebP、AVIF、JPEG、PNG、GIF。通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS（最大5MB）、変換入力は最大20MB、出力は5MBです。拡張子と実形式は一致させます（APNGは.pngも可）。
 
 ### 既存画像の差し替え
 
-書き込み先は既存ブランチ、既定は新規追加です。明示的な差し替え依頼がある場合だけ、保存先の現在の `blob_sha`（SHA-256ではない）を `expected_blob_sha` に指定します。削除は不要です。未作成・競合・通常ファイル以外は拒否します。SHAを更新して自動再試行しないでください。
+書き込み先は既存ブランチ、既定は新規追加です。明示的な差し替え依頼がある場合だけ、保存先のパス・ブランチを指定した `download_github_image` の `metadata_only: true` またはGitHubのメタデータで現在の `blob_sha`（SHA-256ではない）を取得し、 `expected_blob_sha` に指定します。削除は不要です。未作成・競合・通常ファイル以外は拒否します。SHAを更新して自動再試行しないでください。
 
-結果はMCPのテキスト・structuredContentまたは直接PUTのJSONで返します。ハッシュなどのメタデータ、取得可能な寸法・閲覧URLを含み、保存URLは可能ならコミットに固定します。非公開画像にはGitHub権限が必要です。変換結果には元・変換後の容量と削減率を含みます。
+結果はMCPのテキスト・structuredContentまたは直接PUTのJSONで返します。ハッシュに加え、取得可能な場合は `width`・`height`（ピクセル）と `github_url` を返します。保存URLはコミットに固定し、取得できない場合は保存先ブランチを指します。透過情報は返しません。非公開画像にはGitHub権限が必要です。変換結果には元・変換後の容量と削減率を含みます。
 
 エラーにはメッセージとJSON詳細（`code`、取得可能な `http_status`・確認済み `current_blob_sha`）を含みます。SHAは上書きの承認ではありません。`GITHUB_WRITE_UNKNOWN` の場合は再試行前に保存先を確認してください。保存成功後に応答が読めない場合、未取得のcommit/blob SHAはnullになります。直接PUTは競合409、サイズ413、上流障害502、判別可能なタイムアウト504、入力不正400を返します。
 
