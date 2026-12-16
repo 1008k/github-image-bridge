@@ -7,9 +7,9 @@ Use repository `1008k/github-image-bridge`, ref `test/image-bridge`, for manual 
 | `logo.webp` | webp | 1406 × 379 | 124200 | `b61e9bcfce66190470089561688a09f7fedea489` | `a832fbee6fdeed4e60f41f5333c145270ccea6e83b5d8316a03825d7869baf0f` |
 | `logo.png` | png | 400 × 107 | 41165 | `9bd3d21b929014ecfd5c3a344b3202160383d3a3` | `65d6d260facbd6a1c2e18e68dad97c33b1fb499989a874d9ff848d324ea6cece` |
 | `medium.jpg` | jpeg | 1200 × 630 | 504404 | `73dc35eea33e6b2e5723e86273abcb0c6d87fa13` | `5c4c60a7bad5cc6c9240aeced413e7955b834eaabaafbddcdffc1c2abf3a0c8c` |
-| `large.png` | png | Pending independent inspection | 4346485 | `77b08fc73955cf262dc30b58f3a54dfa5d28695f` | `9a4490edea98f6c285c67c2a611711c2f848be60c3a09b120f3a5dac4b4f55d4` |
+| `large.png` | png | 3600 × 1890 | 4346485 | `77b08fc73955cf262dc30b58f3a54dfa5d28695f` | `9a4490edea98f6c285c67c2a611711c2f848be60c3a09b120f3a5dac4b4f55d4` |
 
-Dimensions were independently read from the PNG IHDR, WebP image header and JPEG SOF markers in the retrieved original bytes. The large PNG was generated from medium.jpg using Image Bridge with a requested size of 3600 × 1890. Its dimensions still need independent inspection.
+Dimensions were independently read from the PNG IHDR, WebP image header and JPEG SOF markers in the retrieved original bytes. The large PNG was generated from medium.jpg using Image Bridge with a requested size of 3600 × 1890. The returned PNG header independently confirmed these dimensions. A normal MCP download returned an image content block containing 4,346,485 bytes; visual recognition is a separate client check.
 
 ## Run a client check
 
