@@ -1,7 +1,7 @@
 import { ImageBridgeError, fetchForOperation } from "./errors.mjs";
 import { detectFormat, formats } from "./formats.mjs";
 import { readLimitedBytes, MAX_BYTES } from "./inspect.mjs";
-import { githubToken, validateDestination, validateImageLocation } from "./github.mjs";
+import { githubToken, githubFileUrl, validateDestination, validateImageLocation } from "./github.mjs";
 
 const API = "https://api.github.com";
 
@@ -25,7 +25,7 @@ export async function imageMetadata(image) {
 }
 
 export async function downloadGithubImage({ repo, path, ref }, env, {
-  fetchImpl = fetch, maxBytes = MAX_BYTES
+  fetchImpl = fetch, maxBytes = MAX_BYTES, includeFileUrl = false
 } = {}) {
   const allowedOwners = env.GITHUB_ALLOWED_OWNERS || "";
   validateImageLocation({ repo, path, allowedOwners });
@@ -49,5 +49,27 @@ export async function downloadGithubImage({ repo, path, ref }, env, {
   const format = detectFormat(bytes);
   if (!format) throw new ImageBridgeError("Unsupported image format");
   validateDestination({ format }, { repo, path, branch: ref ?? "main", allowedOwners });
-  return { bytes, format, mime_type: formats[format], size_bytes: bytes.length };
+  const image = { bytes, format, mime_type: formats[format], size_bytes: bytes.length };
+  if (includeFileUrl) {
+    let linkRef = ref;
+    if (linkRef === undefined) {
+      // Do not assume the default branch is main. Link lookup is best-effort.
+      try {
+        const repository = await fetchImpl(`${API}/repos/${repo}`, {
+          headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json",
+            "x-github-api-version": "2022-11-28", "user-agent": "github-image-bridge" },
+          redirect: "manual", signal: AbortSignal.timeout(3000)
+        });
+        if (repository.ok) {
+          const { default_branch } = await repository.json();
+          validateDestination(null, { repo, path, branch: default_branch, allowedOwners });
+          linkRef = default_branch;
+        }
+      } catch {
+        // A metadata lookup failure must not prevent image retrieval.
+      }
+    }
+    if (linkRef !== undefined) image.github_url = githubFileUrl(repo, linkRef, path);
+  }
+  return image;
 }

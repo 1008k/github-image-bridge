@@ -1,3 +1,4 @@
+import { imageDimensions } from "./metadata.mjs";
 import { ImageBridgeError } from "./errors.mjs";
 import { validateDestination, githubToken, uploadImageToGitHub } from "./github.mjs";
 import { readImage, MAX_BYTES } from "./inspect.mjs";
@@ -25,8 +26,9 @@ export async function uploadGithubImage({ url, repo, path, branch, transform, ex
   if (transform !== undefined) {
     const image = await convertImage(source, transform, env);
     const result = await upload(image, { path, repo, branch, allowedOwners, token, expected_blob_sha });
-    return { ...result, ...conversionStats(source, image) };
+    return { ...result, ...conversionStats(source, image), ...await imageDimensions(image, env) };
   }
   validateDestination(source, { path, repo, branch, allowedOwners, expected_blob_sha });
-  return upload(source, { path, repo, branch, allowedOwners, token, expected_blob_sha });
+  const result = await upload(source, { path, repo, branch, allowedOwners, token, expected_blob_sha });
+  return { ...result, ...await imageDimensions(source, env) };
 }

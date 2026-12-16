@@ -1,3 +1,4 @@
+import { imageDimensions } from "./metadata.mjs";
 import { ImageBridgeError } from "./errors.mjs";
 import { downloadGithubImage } from "./download.mjs";
 import { formats, detectFormat } from "./formats.mjs";
@@ -21,7 +22,7 @@ export async function transformGithubImage({ repo, path, ref, branch = ref, outp
   const source = await download({ repo, path, ref }, env, { maxBytes: MAX_CONVERSION_INPUT_BYTES });
   const converted = await convertImage(source, { format, quality, anim, ...transformOptions }, env);
   const result = await upload(converted, { repo, path: output_path, branch, allowedOwners, token, expected_blob_sha });
-  return { ...result, source_path: path, ...conversionStats(source, converted) };
+  return { ...result, source_path: path, ...conversionStats(source, converted), ...await imageDimensions(converted, env) };
 }
 
 export function conversionStats(source, converted) {

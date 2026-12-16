@@ -199,7 +199,7 @@ See the tool schema and [Cloudflare Images binding documentation](https://develo
 
 All three write tools accept optional `expected_blob_sha`. Only use it for an explicitly requested replacement. Retrieve `blob_sha` for the destination path and destination branch with `download_github_image` and `metadata_only: true` (or use GitHub metadata). Pass that SHA, not `sha256`, to the write tool. A missing destination, mismatched SHA or concurrent change is rejected; do not automatically refresh the SHA and retry without verifying the intended replacement. No deletion is required.
 
-Successful saves return `github_url`, a GitHub file link pinned to the saved commit when available. Downloads return a file link when an explicit `ref` is supplied. Private files still require GitHub access. A pending upload grant is not a saved file.
+Successful saves return `github_url`, a GitHub file link pinned to the saved commit when available. Downloads return a file link for the specified ref or the default branch when it can be resolved. Successful transfers include `width` and `height` in pixels when available from Images.info(). Unsupported formats, missing bindings and inspection failures omit these optional fields. Alpha/transparency is not reported. Private files still require GitHub access. A pending upload grant is not a saved file.
 
 ## Troubleshooting
 
