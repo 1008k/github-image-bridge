@@ -9,7 +9,7 @@
 
 GitHub Image Bridgeは、AIクライアントとGitHubの間で画像の転送・変換を行う、軽量なセルフホスト型MCPサーバーです。
 
-AIで生成した画像の保存、リポジトリ内の画像の取得、リサイズや形式変換を、手動でファイルを受け渡すことなく実行できます。画像処理はCloudflare Workers上で完結するため、画像バイナリをテキストとしてモデルに渡す必要がないため、用途によってはモデルとやり取りするデータ量を99%以上削減できます。
+AIで生成した画像の保存、公開・非公開リポジトリ内の画像の取得、リサイズや形式変換を、手動でファイルを受け渡すことなく実行できます。画像処理はCloudflare Workers上で完結するため、画像バイナリをテキストとしてモデルに渡す必要がないため、用途によってはモデルとやり取りするデータ量を99%以上削減できます。
 
 [導入する](#サーバーのセットアップ) · [依頼例](#aiへの依頼例) · [セットアップガイド](docs/setup.ja.md)
 
@@ -106,13 +106,15 @@ Streamable HTTPとOAuthに対応するリモートMCPを利用します。添付
 | --- | --- | --- | --- |
 | [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 確認済み | 全4ツール（v1.0.0〜） |
 | Muse | 対応 | 確認済み | 全4ツール（v1.0.0〜） |
-| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 | 一部確認（直接アップロード未確認） |
+| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 | 3ツール確認済み（検証環境では直接PUT不可） |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | 対応（利用条件あり） | 未確認 | 一部確認（直接アップロード・画像表示未確認） |
 | [Grok](https://docs.grok.com/grok/connectors) | 対応 | 不可（検証環境にCloudflare操作手段なし） | 全4ツール（v1.2.0〜） |
 
 カスタムMCPの利用可否はプラン・地域・アカウント設定などによって異なります。リモートMCP対応だけでは添付画像の追加や画像表示まで保証されません。AIによるデプロイは、CLIまたはGitHub・Cloudflareの操作手段が利用できる環境での検証結果です。利用者による認可・機密情報の設定は必要です。別のAIやCLIで導入したサーバーにも接続できます。表のバージョンは記載した操作の動作を確認した最初のImage Bridgeのリリースを示します。バージョン別の検証状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
 
-ClaudeとGeminiではMCP接続、画像メタデータ取得、URLからの取り込み、画像変換、直接PUT用のアップロード認証発行を確認しました。Claudeでは画像本体の表示も確認済みです。Geminiでは画像取得ツールの呼び出しは成功しましたが、チャット上の画像表示は確認できませんでした。両クライアントとも実際の直接PUTによる保存とAIによるデプロイは未確認です。
+Claudeでは公開・非公開リポジトリへのURL取り込み、画像取得・表示、画像変換に加え、blob SHAによる差し替えと別ブランチへの保存を確認しました。約500KBの画像は表示できましたが、2MB超は未確認です。直接PUT用の認証発行は成功しましたが、検証環境からWorkerへの名前解決ができず、実転送は確認できませんでした。別のClaude実行環境での可否は未確認です。
+
+GeminiではMCP接続、画像メタデータ取得、URL取り込み、画像変換、直接PUT用の認証発行を確認しました。画像取得ツールの呼び出しは成功しましたが、チャット上の画像表示と実際の直接PUTは未確認です。両クライアントともAIによるデプロイは未確認です。
 
 表にないMCPクライアントも含め、動作確認の報告を歓迎します。利用したクライアント名とバージョン、Image Bridgeのバージョン、デプロイ・接続・各ツールの結果を [GitHub Issues](https://github.com/1008k/github-image-bridge/issues) でお知らせください。
 
