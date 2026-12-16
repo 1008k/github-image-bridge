@@ -12,32 +12,11 @@ This server is intended for a single user per deployment, not a shared hosted se
 
 ## AI-assisted installation
 
-Agents should inspect their available environment and permissions:
-
-- With a safe interactive terminal, access to GitHub and npm, and cf, use the standard CLI setup.
-- With Cloudflare API access, follow [direct API deployment](#direct-api-deployment), using release assets or a local build.
-- Otherwise, guide the user through local CLI deployment and assist with client registration afterward.
-
-No dedicated Cloudflare integration is required; confirm whether to connect, update, or create a new instance before changing an existing deployment.
-
-Generate a cryptographically random connection key (256 bits recommended) and register it as `MCP_ACCESS_SECRET` if secure generation, storage and handoff are possible. Otherwise, guide the user to generate and save a valid key and enter it through a secure local secrets file or the Cloudflare dashboard for an existing Worker. The user should also register the PAT directly if no secure input channel is available.
-
-Do not request GitHub PATs or Cloudflare credentials in chat. Avoid handing off the connection key through chat; only consider this in a private conversation if the user explicitly requests it and understands retention and access risks. Rotate exposed keys.
+Confirm whether to connect, update or create an instance. Use the CLI with a secure terminal, [direct API deployment](#direct-api-deployment) with Cloudflare API access, or guide the user through local installation. Generate and securely store the connection key when possible; otherwise guide the user through secret entry below. Never request PATs or Cloudflare credentials in chat. Do not expose connection keys in handoff reports.
 
 ### Installation handoff
 
-When finishing the installation attempt, distinguish completed steps, remaining steps and verification results. Provide the following information so the user can complete any manual work. Do not regenerate or reset credentials that are already configured.
-
-- If a PAT is still needed, provide the direct [prefilled PAT creation form](https://github.com/settings/personal-access-tokens/new?name=GitHub+Image+Bridge&description=Image+transfer+and+transformation+via+MCP&contents=write) and the resource owner, repositories, expiration and Contents permission to select.
-- If a connection key is still needed, provide the generation command below and secure storage instructions. Otherwise, explain how to access the saved key or use the key the user configured.
-- A direct link to the deployed Worker's settings in the Cloudflare dashboard, using the confirmed account and Worker name.
-- Missing secret names and required values: actual Worker HTTPS origin for `MCP_BASE_URL`, comma-separated allowed owners for `GITHUB_ALLOWED_OWNERS`, fine-grained PAT for `GITHUB_TOKEN`, and connection key for `MCP_ACCESS_SECRET`. Explain secure entry without displaying actual PAT or key values.
-- The actual health check URL (including `/health`) and its result, explicitly marking unverified checks.
-- MCP registration name (GitHub Image Bridge), actual endpoint (including `/mcp`), Streamable HTTP and OAuth, required scopes and connection key entry instructions. If client registration cannot be performed directly, guide the user through it.
-
-Once deployment is complete, remind the user to save the actual MCP URL (including `/mcp`) and securely store the connection key (TOKEN) in a password manager or equivalent secure storage. Do not display the key in the handoff. These two values can be reused to connect additional MCP clients without redeploying.
-
-If an actual URL cannot yet be determined, for example because the Worker has not been created, explain how to obtain it and what remains to be done rather than guessing.
+Report completed, pending and unverified steps. Include direct links to the confirmed Worker's Cloudflare dashboard settings and `/health` URL with its result, plus the MCP registration name (GitHub Image Bridge), `/mcp` endpoint and [connection instructions](#connect-an-mcp-client). For a missing PAT, provide the direct prefilled creation link below and specify owner, repositories, expiration and Contents permission. For other missing secrets, give the names, required values and key-generation instructions without exposing credentials. Preserve configured secrets. If URLs are unknown, explain how to obtain them. Remind the user to save the MCP URL and TOKEN securely for reuse.
 
 ## Install with the CLI
 
@@ -151,66 +130,41 @@ When updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, i
 
 ## Tools
 
+Use the MCP tool schemas for full arguments and [Cloudflare Images options](https://developers.cloudflare.com/images/optimization/binding/) for transformations.
+
+| Tool | Basic arguments and behavior |
+| --- | --- |
+| `upload_github_image` | `repo, branch, path, file?`; attachment via `openai/fileParams` (`file_id`, `download_url`), or direct PUT grant without `file` |
+| `import_github_image` | `repo, branch, path, url`; trusted direct HTTPS URL, without redirects or additional authentication |
+| `download_github_image` | `repo, path, ref?, metadata_only?`; default branch if omitted; original image content unless metadata only |
+| `transform_github_image` | `repo, path, ref, output_path, format`; optional destination `branch` (defaults to ref); original preserved |
+
 ### Upload
 
-`upload_github_image` accepts `{file?, repo, branch, path}`. When `file` is supplied, the client passes it through `openai/fileParams` with required `file_id` and `download_url`. Specify a repository (e.g. `your-name/example`), an existing branch and a relative image path. Missing branches are rejected; existing files are rejected by default.
-
-For a client that can send a local binary file over HTTPS, omit `file`. The tool returns `upload_url`, `upload_token`, `method: "PUT"`, `expires_in: 300` and `max_bytes`. Before expiry, send the raw file bytes to that URL with the Authorization header `Bearer <upload_token>`. For example, in a POSIX shell with tracing disabled (`set +x`), use runtime-provided variables and pass the authorization header through standard input rather than curl's command arguments. Never print or log the token:
+Without `file`, the upload tool returns a signed grant (`upload_url`, `upload_token`, PUT, 300 seconds, `max_bytes`), not a saved file. Send raw bytes before expiry. Use runtime-provided variables with tracing disabled:
 
 ```sh
 printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
   curl --disable --fail --request PUT --header @- --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
 ```
 
-The destination and optional conversion/replacement conditions are fixed by the signed grant. The PUT response contains the usual commit and image metadata; issuing a grant alone does not save anything. If it expires, request another grant. The grant is not a strictly single-use token; the create-only and expected blob SHA checks still apply. Do not automatically retry a replacement after a conflict.
-
-`import_github_image` accepts `{url, repo, branch, path}` and uses the same validation and save pipeline. Provide a trusted direct HTTPS image URL accessible to the Worker, without redirects or additional authentication headers. Do not invent URLs or copy signed URLs into chat. The client must be able to supply an actual image URL; this tool does not generate images or resolve provider-specific file IDs. Private GitHub raw URLs may return HTTP 404 without authentication; the server does not send the GitHub PAT to URL imports. Use the repository transform tool for GitHub images instead. Redirecting GitHub URLs are not supported.
-
-Both upload and import accept an optional `transform` object (the same conversion options as the transform tool, including required `format`). For example, set `path` to `assets/hero.webp` and `transform` to `{"format":"webp","width":1200,"quality":85}`. With Images enabled, the input limit is 20 MB and the saved output limit is 5 MB. Only the final image is committed; failed conversions do not save files.
-
-Successful MCP operations return both text and MCP `structuredContent`. Direct PUT returns JSON with the same save metadata.
-
-Uploads and downloads support PNG, WebP, JPEG (.jpg/.jpeg), GIF, AVIF, APNG, ICO and ICNS, up to 5,000,000 bytes. The actual format must match the extension (APNG may use `.apng` or `.png`); ordinary transfers do not convert images.
+The signed grant fixes destination, transformation and replacement conditions. It is not strictly single-use; normal conflict checks apply. Request a fresh grant after expiry. Private raw GitHub URLs may fail because the PAT is never sent to URL imports; use the repository transform tool instead.
 
 ### Download
 
-`download_github_image` accepts `{repo, path, ref?, metadata_only?}`. The default branch is used when `ref` is omitted. The tool reads binary data via the GitHub Contents Raw API within the configured owner and PAT permissions, validates format and size, and returns MCP image content unless `metadata_only: true` is set to receive format, size, Git blob SHA (`blob_sha`) and SHA-256 of the actual bytes without image content. It does not create a ChatGPT file ID. Display and editing support depend on the client.
+Normal downloads return MCP image content, not a ChatGPT file ID. Visual support depends on the client. Metadata-only returns hashes, size and format without image content.
 
 ### Transform
 
-`transform_github_image` uses Cloudflare Images to transform a repository image and save it to an existing working branch. `ref` identifies the source branch, tag or commit; optional `branch` selects the destination (defaults to `ref`). The original is preserved by default.
-
-```json
-{
-  "repo": "your-name/example",
-  "ref": "main",
-  "branch": "feature/optimize-images",
-  "path": "assets/example.png",
-  "output_path": "assets/example.webp",
-  "format": "webp",
-  "quality": 85,
-  "width": 1200
-}
-```
-
-Output formats: WebP, AVIF, JPEG, PNG and GIF. Resize, adjust quality and colors, remove backgrounds, trim borders and more.
-
-- `segment: "foreground"`: remove the background using AI; use WebP or PNG to preserve transparency.
-- `trim: "border"`: automatically trim borders.
-- `background: "#ffffff"`: fill transparent areas with white.
-- `fit: "cover"`, `gravity: "auto"`: crop using automatic point-of-interest detection.
-
-See the tool schema and [Cloudflare Images binding documentation](https://developers.cloudflare.com/images/optimization/binding/) for supported options and defaults. Maximum input is 20 MB; maximum output is 5 MB. The response includes the destination, commit SHA, Git blob SHA, image SHA-256, original and converted sizes and reduction ratio (which can be negative if the output grows). No image content is returned by the transform tool, and no intermediate files are stored persistently.
+Transformations require the Images Binding and a PAT with Contents: Read and write. Upload and import also accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
 
 ### Replace an existing image
 
-All three write tools accept optional `expected_blob_sha`. Only use it for an explicitly requested replacement. Retrieve `blob_sha` for the destination path and destination branch with `download_github_image` and `metadata_only: true` (or use GitHub metadata). Pass that SHA, not `sha256`, to the write tool. A missing destination, mismatched SHA or concurrent change is rejected; do not automatically refresh the SHA and retry without verifying the intended replacement. No deletion is required.
+Writes target existing branches and create only by default. For explicitly requested replacements, retrieve the current `blob_sha` (not SHA-256) for the destination path and branch using `download_github_image` with `metadata_only: true` or GitHub metadata and pass it as `expected_blob_sha`. No deletion is needed. Missing files, conflicts and nonregular paths are rejected. Never refresh the SHA and retry automatically.
 
-Successful saves return `github_url`, a GitHub file link pinned to the saved commit when available. Downloads return a file link for the specified ref or the default branch when it can be resolved. Successful transfers include `width` and `height` in pixels when available from Images.info(). Unsupported formats, missing bindings and inspection failures omit these optional fields. Alpha/transparency is not reported. Private files still require GitHub access. A pending upload grant is not a saved file.
+Results contain hashes and metadata in MCP text/structuredContent or direct PUT JSON. Optional fields are `width` and `height` (pixels) and `github_url`; saves link to the commit when available, otherwise the destination branch. No transparency field is returned. Private links require GitHub access. Conversion results include original and final sizes and reduction ratio.
 
-Operation errors include a machine-readable `code`, plus `http_status` or `current_blob_sha` when available. MCP errors retain human-readable text followed by a JSON details line; direct PUT errors retain the `error` field. `FILE_EXISTS`, `SHA_MISMATCH`, `EXT_MISMATCH` and other codes help distinguish failures. An observed SHA is not permission to overwrite or proof that a path is a regular file. Replace only when explicitly requested, with the existing destination checks; do not automatically retry a failed write.
-
-`GITHUB_WRITE_UNKNOWN` means the write outcome could not be established. Retrieve and verify the destination before retrying. If GitHub reports a successful write but its response body is unreadable, the save remains successful; unavailable `commit_sha` and `blob_sha` values are `null`, and the file URL points to the destination branch. Conflict SHA hints are returned only when corroborated by a regular file in the Git tree. Direct PUT uses HTTP 409 for conflicts, 413 for size limits, 502 for upstream failures, 504 for identified upstream timeouts, and 400 for other input errors.
+Errors include a readable message and JSON details (`code`, optional `http_status` and verified `current_blob_sha`). A SHA hint is not authorization. For `GITHUB_WRITE_UNKNOWN`, verify the destination before retrying. Confirmed saves with unreadable responses return null for unavailable commit/blob SHA. Direct PUT distinguishes conflict (409), size (413), upstream failure (502), identified timeout (504) and input errors (400).
 
 ## Troubleshooting
 
