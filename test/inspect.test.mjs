@@ -67,3 +67,11 @@ test("取得失敗時に署名付きURLをエラーへ出さない", async () =>
   }), error => error.message === "Image download failed");
   await assert.rejects(inspectImage("invalid?secret=example"), error => error.message === "Invalid file URL");
 });
+
+test("body read failures omit upstream details", async () => {
+  await assert.rejects(inspectImage(url, {
+    fetchImpl: async () => new Response(new ReadableStream({
+      start(controller) { controller.error(new Error("private signed URL")); }
+    }))
+  }), { message: "Image download body read failed" });
+});

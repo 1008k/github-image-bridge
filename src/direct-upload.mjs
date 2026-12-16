@@ -1,4 +1,4 @@
-import { ImageBridgeError, publicErrorMessage } from "./errors.mjs";
+import { ImageBridgeError, publicErrorMessage, publicErrorDetails } from "./errors.mjs";
 import { serverOrigin, validAccessSecret } from "./authorization.mjs";
 import { readImageBody } from "./inspect.mjs";
 import { uploadGithubImage, validateUpload } from "./upload.mjs";
@@ -47,6 +47,17 @@ async function verifyUpload(token, env, now) {
   }
 }
 
+function operationStatus(error) {
+  if (!(error instanceof ImageBridgeError)) return 500;
+  if (error.code === "SIZE_LIMIT") return 413;
+  if (["FILE_EXISTS", "SHA_MISMATCH", "FILE_NOT_FOUND"].includes(error.code) || error.code === "GITHUB_WRITE_FAILED" && error.http_status === 409) return 409;
+  if (error.code === "NETWORK_TIMEOUT") return 504;
+  if (["GITHUB_WRITE_UNKNOWN", "GITHUB_TREE_FAILED", "GITHUB_BRANCH_FAILED", "GITHUB_DESTINATION_FAILED", "GITHUB_WRITE_FAILED", "TRANSFORM_FAILED"].includes(error.code)) {
+    return error.timed_out || [408, 504].includes(error.http_status) ? 504 : 502;
+  }
+  return 400;
+}
+
 const reply = (body, status = 200, headers = {}) => Response.json(body, { status, headers: { "cache-control": "no-store", ...headers } });
 
 export async function handleDirectUpload(req, env, { now = Date.now, upload } = {}) {
@@ -75,6 +86,6 @@ export async function handleDirectUpload(req, env, { now = Date.now, upload } = 
     });
     return reply(result);
   } catch (error) {
-    return reply({ error: publicErrorMessage(error) }, error instanceof ImageBridgeError ? 400 : 500);
+    return reply({ error: publicErrorMessage(error), ...publicErrorDetails(error) }, operationStatus(error));
   }
 }

@@ -1,4 +1,4 @@
-import { ImageBridgeError, publicErrorMessage } from "./errors.mjs";
+import { ImageBridgeError, publicToolError } from "./errors.mjs";
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import pkg from "../package.json" with { type: "json" };
@@ -8,6 +8,7 @@ import { downloadGithubImage, imageToMcpContent, imageMetadata } from "./downloa
 import { transformGithubImage, conversionFormats, MAX_CONVERSION_INPUT_BYTES } from "./convert.mjs";
 import { formats } from "./formats.mjs";
 import { MAX_BYTES } from "./inspect.mjs";
+import { imageDimensions } from "./metadata.mjs";
 const supportedFormats = Object.keys(formats).map(format => format.toUpperCase()).join(", ");
 const transferLimit = MAX_BYTES / 1_000_000;
 const fileSpec = z.strictObject({
@@ -23,10 +24,15 @@ const destinationSchema = {
   expected_blob_sha: expectedBlobSha,
   branch: z.string().describe("Existing destination working branch; main is not selected automatically")
 };
+const imageDetailFields = {
+  github_url: z.string().optional(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional()
+};
 const saveResultFields = {
   repo: z.string(), branch: z.string(), path: z.string(),
   commit_sha: z.string().nullable(), blob_sha: z.string().nullable(),
-  size_bytes: z.number(), sha256: z.string(), format: z.string()
+  size_bytes: z.number(), sha256: z.string(), format: z.string(), ...imageDetailFields
 };
 const saveResultSchema = z.object({ ...saveResultFields, original_bytes: z.number().optional(), converted_bytes: z.number().optional(), reduction_ratio: z.number().optional() });
 // MCP output schemas use an object root. The tool returns either a saved image or a pending upload grant.
@@ -36,7 +42,7 @@ const uploadResultSchema = saveResultSchema.partial().extend({
 });
 const downloadResultSchema = z.object({
   repo: z.string(), path: z.string(), ref: z.string().nullable(),
-  format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string()
+  format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string(), ...imageDetailFields
 });
 const transformResultSchema = z.object({
   ...saveResultFields, source_path: z.string(), original_bytes: z.number(),
@@ -46,10 +52,7 @@ const resultContent = result => ({
   structuredContent: result,
   content: [{ type: "text", text: JSON.stringify(result) }]
 });
-const errorContent = error => ({
-  isError: true,
-  content: [{ type: "text", text: publicErrorMessage(error) }]
-});
+const errorContent = publicToolError;
 export const conversionSchema = z.strictObject({
   format: z.enum(conversionFormats),
   quality: z.number().optional(),
@@ -162,8 +165,9 @@ export function makeServer(env) {
       annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true }
     }, async ({ repo, path, ref, metadata_only = false }) => {
       try {
-        const image = await downloadGithubImage({ repo, path, ref }, env);
-        const result = resultContent(downloadResultSchema.parse({ repo, path, ref: ref ?? null, ...await imageMetadata(image) }));
+        const image = await downloadGithubImage({ repo, path, ref }, env, { includeFileUrl: true });
+        const [metadata, dimensions] = await Promise.all([imageMetadata(image), imageDimensions(image, env)]);
+        const result = resultContent(downloadResultSchema.parse({ repo, path, ref: ref ?? null, ...(image.github_url ? { github_url: image.github_url } : {}), ...metadata, ...dimensions }));
         if (!metadata_only) result.content.push(imageToMcpContent(image));
         return result;
       } catch (error) {

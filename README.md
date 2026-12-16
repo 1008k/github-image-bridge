@@ -56,6 +56,8 @@ For operations that do not need to view the image itself, such as saving, replac
 
 For visual review, download the image normally. For verification, request metadata only to receive the size, format, Git blob SHA and SHA-256 without image content.
 
+Download and save results also include image dimensions and a GitHub file URL when available. Operation errors include machine-readable codes.
+
 ## Example prompts
 
 Save images to an existing working branch. These examples assume `feature/design` in `your-name/example`.

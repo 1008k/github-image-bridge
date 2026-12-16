@@ -93,3 +93,14 @@ test("同じパスの変換は別ブランチまたは明示置換の場合の�
   const {env,deps}=setup();
   await assert.rejects(transformGithubImage({...args,path:"image.webp"},env,deps),/different/);
 });
+
+test("transformation metadata describes final bytes", async () => {
+  const {env, deps} = setup();
+  env.IMAGES.info = async stream => {
+    assert.deepEqual(new Uint8Array(await new Response(stream).arrayBuffer()), bytes);
+    return { width: 320, height: 200 };
+  };
+  const result = await transformGithubImage({...args, width: 1200}, env, deps);
+  assert.equal(result.width, 320);
+  assert.equal(result.height, 200);
+});

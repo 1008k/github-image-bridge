@@ -69,7 +69,7 @@ test("変換設定不正・権限不足・変換失敗時に保存しない", as
   await assert.rejects(uploadGithubImage(input, env, deps), /binding/);
   await assert.rejects(uploadGithubImage(input, { ...configured, GITHUB_TOKEN: undefined }, deps), /PAT/);
   await assert.rejects(uploadGithubImage({ ...input, path: "image.png" }, configured, deps), /extension/);
-  await assert.rejects(uploadGithubImage(input, configured, { ...deps, read: async () => image }), /conversion failed/);
+  await assert.rejects(uploadGithubImage(input, configured, { ...deps, read: async () => image }), /Image transformation failed/);
 });
 
 test("追加・変換付き追加の置換SHAを保存処理へ渡す",async()=>{
@@ -79,4 +79,26 @@ test("追加・変換付き追加の置換SHAを保存処理へ渡す",async()=>
     upload:async(value,options)=>assert.equal(options.expected_blob_sha,sha)
   });
   await assert.rejects(uploadGithubImage({...destination,expected_blob_sha:"bad"},env,{read:async()=>assert.fail("取得しない")}),/SHA/);
+});
+
+test("returns dimensions of the saved bytes, not requested dimensions", async () => {
+  const result = await uploadGithubImage(destination, { ...env, IMAGES: {
+    async info(stream) {
+      assert.deepEqual(new Uint8Array(await new Response(stream).arrayBuffer()), image.bytes);
+      return { width: 42, height: 17 };
+    }
+  } }, { read: async () => image, upload: async () => ({ commit_sha: "abc" }) });
+  assert.deepEqual(result, { commit_sha: "abc", width: 42, height: 17 });
+});
+
+test("metadata inspection runs concurrently with the write", { timeout: 2000 }, async () => {
+  let release;
+  const inspectionStarted = new Promise(resolve => { release = resolve; });
+  const result = await uploadGithubImage(destination, { ...env, IMAGES: {
+    async info() { release(); return { width: 42, height: 17 }; }
+  } }, {
+    read: async () => image,
+    upload: async () => { await inspectionStarted; return { commit_sha: "abc" }; }
+  });
+  assert.deepEqual(result, { commit_sha: "abc", width: 42, height: 17 });
 });

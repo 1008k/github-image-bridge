@@ -82,3 +82,17 @@ test("メタデータには画像バイトを含めず実データのSHA-256を�
   assert.equal(metadata.sha256, expected);
   assert.equal(metadata.blob_sha, createHash("sha1").update(`blob ${png.length}\0`).update(png).digest("hex"));
 });
+
+test("file links use explicit refs or the actual default branch and remain optional", async () => {
+  for (const [ref, defaultBranch, expected] of [
+    ["feature/icons", null, "feature/icons"], [undefined, "trunk", "trunk"], [undefined, null, null]
+  ]) {
+    const image = await downloadGithubImage({ ...input, ref }, env, {
+      includeFileUrl: true,
+      fetchImpl: async url => url.includes("/contents/") ? new Response(png) :
+        defaultBranch ? Response.json({ default_branch: defaultBranch }) : new Response(null, { status: 403 })
+    });
+    assert.deepEqual(image.bytes, png);
+    assert.equal(image.github_url, expected ? "https://github.com/example-owner/images/blob/" + expected + "/assets/icon%402x.png" : undefined);
+  }
+});

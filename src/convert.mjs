@@ -1,3 +1,4 @@
+import { imageDimensions } from "./metadata.mjs";
 import { ImageBridgeError } from "./errors.mjs";
 import { downloadGithubImage } from "./download.mjs";
 import { formats, detectFormat } from "./formats.mjs";
@@ -20,8 +21,11 @@ export async function transformGithubImage({ repo, path, ref, branch = ref, outp
   const token = githubToken(env);
   const source = await download({ repo, path, ref }, env, { maxBytes: MAX_CONVERSION_INPUT_BYTES });
   const converted = await convertImage(source, { format, quality, anim, ...transformOptions }, env);
-  const result = await upload(converted, { repo, path: output_path, branch, allowedOwners, token, expected_blob_sha });
-  return { ...result, source_path: path, ...conversionStats(source, converted) };
+  const [result, dimensions] = await Promise.all([
+    upload(converted, { repo, path: output_path, branch, allowedOwners, token, expected_blob_sha }),
+    imageDimensions(converted, env)
+  ]);
+  return { ...result, source_path: path, ...conversionStats(source, converted), ...dimensions };
 }
 
 export function conversionStats(source, converted) {
@@ -33,11 +37,16 @@ export async function convertImage(source, { format, quality, anim, ...transform
   if (!conversionFormats.includes(format)) throw new ImageBridgeError("Unsupported output format");
   const transform = Object.fromEntries(Object.entries(transformOptions).filter(([, value]) => value !== undefined));
   const output = Object.fromEntries(Object.entries({ format: formats[format], quality, anim }).filter(([, value]) => value !== undefined));
-  let image = env.IMAGES.input(new Blob([source.bytes]).stream());
-  if (Object.keys(transform).length) image = image.transform(transform);
-  const response = (await image.output(output)).response();
-  if (!response.ok) throw new ImageBridgeError(`Image transformation failed: HTTP ${response.status}`);
-  const bytes = await readLimitedBytes(response);
+  let response;
+  try {
+    let image = env.IMAGES.input(new Blob([source.bytes]).stream());
+    if (Object.keys(transform).length) image = image.transform(transform);
+    response = (await image.output(output)).response();
+  } catch {
+    throw new ImageBridgeError("Image transformation failed", "TRANSFORM_FAILED");
+  }
+  if (!response.ok) throw new ImageBridgeError(`Image transformation failed: HTTP ${response.status}`, "TRANSFORM_FAILED", { http_status: response.status });
+  const bytes = await readLimitedBytes(response, undefined, undefined, "Transformed image body read failed");
   const actualFormat = detectFormat(bytes);
   if (actualFormat !== format) throw new ImageBridgeError("Transformed image format does not match the requested format");
   const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");

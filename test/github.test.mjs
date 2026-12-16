@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateDestination, uploadImageToGitHub, githubToken } from "../src/github.mjs";
+import { validateDestination, uploadImageToGitHub, githubToken, githubFileUrl } from "../src/github.mjs";
 
 const image = { bytes: new Uint8Array([137,80,78,71,13,10,26,10]), size_bytes: 8, sha256: "abc", format: "png" };
 const rootTree = "1".repeat(40);
@@ -141,7 +141,7 @@ test("差し替え先の実体をツリーで確認し、特殊ファイルや�
       if (url.includes("/branches/")) return Response.json(branchInfo);
       if (url.includes("/git/trees/")) return Response.json(tree);
       return Response.json({ type: "file", sha });
-    } }), /Incomplete/);
+    } }), { code: "GITHUB_TREE_FAILED", message: "Incomplete GitHub destination tree" });
   }
   for (const mode of ["040000", "120000"]) {
     let saved = false;
@@ -159,4 +159,96 @@ test("差し替え先の実体をツリーで確認し、特殊ファイルや�
     else await assert.rejects(operation, /regular directory/);
     assert.equal(saved, mode === "040000");
   }
+});
+
+test("GitHub file links preserve nested refs and encode path segments", () => {
+  assert.equal(githubFileUrl("example-owner/images", "feature/icons", "assets/icon@2x.png"), "https://github.com/example-owner/images/blob/feature/icons/assets/icon%402x.png");
+});
+
+test("conflicts report SHA only for verified regular files without writing", async () => {
+  const sha = "a".repeat(40);
+  for (const [existing, mode, treeStatus, expected] of [
+    [{ type: "file", sha }, "100644", 200, sha],
+    [{ type: "file", sha }, "100755", 200, sha],
+    [{ type: "file", sha }, "120000", 200, undefined],
+    [{ type: "file", sha }, "160000", 200, undefined],
+    [{ type: "file", sha }, "100644", 503, undefined],
+    [{ type: "symlink", sha }, "120000", 200, undefined],
+    [{ type: "file", sha: "secret" }, "100644", 200, undefined]
+  ]) {
+    for (const expected_blob_sha of [undefined, "b".repeat(40)]) {
+      let treeCalls = 0;
+      await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", expected_blob_sha, fetchImpl: async (url, request) => {
+        assert.notEqual(request.method, "PUT");
+        if (url.includes("/branches/")) return Response.json(branchInfo);
+        if (url.includes("/git/trees/")) {
+          treeCalls++;
+          return Response.json({ tree: [{ path: "image.png", type: "blob", mode, sha }] }, { status: treeStatus });
+        }
+        return Response.json(existing);
+      } }), error => error.code === (expected_blob_sha ? "SHA_MISMATCH" : "FILE_EXISTS") && error.current_blob_sha === expected);
+      assert.equal(treeCalls, existing.type === "file" && existing.sha === sha ? 1 : 0);
+    }
+  }
+});
+
+test("upstream write server errors have unknown outcomes without retries", async () => {
+  for (const status of [408, 500, 502, 503, 504]) {
+    let writes = 0;
+    await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", fetchImpl: async (url, request) => {
+      if (url.includes("/branches/")) return Response.json(branchInfo);
+      if (request.method === "PUT") { writes++; return new Response(null, { status }); }
+      return new Response(null, { status: 404 });
+    } }), { code: "GITHUB_WRITE_UNKNOWN", http_status: status });
+    assert.equal(writes, 1);
+  }
+});
+
+test("a confirmed write remains successful when its response body cannot be read", async () => {
+  for (const body of ["not json", "null", '{"commit":{"sha":123},"content":{"sha":false}}']) {
+    let writes = 0;
+    const result = await uploadImageToGitHub(image, { ...options, path: "image.png", fetchImpl: async (url, request) => {
+      if (url.includes("/branches/")) return Response.json(branchInfo);
+      if (request.method === "PUT") { writes++; return new Response(body, { status: 201 }); }
+      return new Response(null, { status: 404 });
+    } });
+    assert.equal(writes, 1);
+    assert.equal(result.commit_sha, null);
+    assert.equal(result.blob_sha, null);
+    assert.equal(result.github_url, "https://github.com/example-owner/images/blob/feature-image/image.png");
+    assert.equal(result.sha256, image.sha256);
+  }
+});
+
+test("an interrupted write has an unknown outcome and is not retried", async () => {
+  let writes = 0;
+  await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", fetchImpl: async (url, request) => {
+    if (url.includes("/branches/")) return Response.json(branchInfo);
+    if (request.method === "PUT") { writes++; throw new Error("private details"); }
+    return new Response(null, { status: 404 });
+  } }), { code: "GITHUB_WRITE_UNKNOWN", message: "GitHub upload outcome unknown; verify the destination before retrying" });
+  assert.equal(writes, 1);
+});
+
+test("unreadable replacement preflight responses prevent writes", async () => {
+  for (const stage of ["branch", "destination", "tree"]) {
+    const sha = "a".repeat(40);
+    await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", expected_blob_sha: sha, fetchImpl: async (url, request) => {
+      assert.notEqual(request.method, "PUT");
+      if (url.includes("/branches/")) return stage === "branch" ? new Response("invalid") : Response.json(branchInfo);
+      if (url.includes("/git/trees/")) return new Response("invalid");
+      return stage === "destination" ? new Response("invalid") : Response.json({ type: "file", sha });
+    } }), { code: ({ branch: "GITHUB_BRANCH_FAILED", destination: "GITHUB_DESTINATION_FAILED", tree: "GITHUB_TREE_FAILED" })[stage] });
+  }
+});
+
+test("write deadline expiry preserves unknown outcome and timeout classification", async t => {
+  t.mock.method(AbortSignal, "timeout", () => AbortSignal.abort());
+  let writes = 0;
+  await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", fetchImpl: async (url, request) => {
+    if (url.includes("/branches/")) return Response.json(branchInfo);
+    if (request.method === "PUT") { writes++; request.signal.throwIfAborted(); }
+    return new Response(null, { status: 404 });
+  } }), { code: "GITHUB_WRITE_UNKNOWN", timed_out: true });
+  assert.equal(writes, 1);
 });
