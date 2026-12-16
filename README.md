@@ -9,7 +9,7 @@ English | [日本語](README.ja.md)
 
 GitHub Image Bridge is a lightweight, self-hosted MCP server for transferring and transforming images between AI clients and GitHub.
 
-Save AI-generated images, retrieve assets from public and private repositories, resize images and convert formats without manually moving files. Image processing runs on Cloudflare Workers, so image binaries never pass through the model as text — depending on the operation, the data exchanged with the model can shrink by over 99%.
+Save AI-generated images, retrieve assets from public and private repositories, resize images and convert formats without manually moving files. Image processing takes place on Cloudflare Workers. Depending on the operation, this can reduce the amount of image data the AI model handles by over 99% compared with transferring images as Base64.
 
 [Get started](#setup) · [Example prompts](#example-prompts) · [Setup guide](docs/setup.md)
 
@@ -37,17 +37,19 @@ flowchart LR
   class H bridge
 ```
 
-Optional conversion before saving commits only the final asset. Existing files are never overwritten by default. Replacement requires an explicit request.
+Only the final image is committed. Existing files are preserved unless you explicitly request a replacement.
 
 ## Optimize images when saving
 
-Ask your AI assistant to convert to WebP or AVIF, resize, remove backgrounds with AI, crop, adjust colors and more using Cloudflare Images. Optimize images as you add them and save the results directly to GitHub.
+Ask your AI assistant to resize images, convert them to WebP or AVIF, remove backgrounds, crop or adjust colors. Cloudflare Images processes them before they are saved to GitHub.
 
 ## Reduce unnecessary token usage
 
-Image Bridge transfers and processes binary data on the server, returning compact metadata rather than Base64. In an earlier Muse test, a 324,342-byte image transfer used under 1 KB of tool arguments and results, versus 432,456 Base64 characters. Actual token and cost savings depend on the client.
+Image Bridge saves and transforms images on the server, returning a small amount of metadata. In a test with Muse, transferring a 324,342-byte image (432,456 Base64 characters) required less than 1 KB of tool arguments and results combined.
 
-Normal downloads return image content for visual review. Metadata-only downloads return format, size and hashes; dimensions and GitHub file URLs are included when available.
+Download the image for visual review, or request metadata only to check its format, size and hashes. Image dimensions and GitHub file links are included when available.
+
+*Actual token and cost savings depend on the client.*
 
 ## Example prompts
 
@@ -61,9 +63,7 @@ Save images to an existing working branch. These examples assume `feature/design
 | Prepare transparent assets | "Remove the background from `assets/product.jpg` and save a transparent PNG as `assets/product.png`." |
 | Import an image from the web | "Save the image at this URL to `assets/reference.png`." |
 
-Use your actual repository, branch and image paths in these example prompts. Image creation and visual review depend on your AI client. URL imports require a trusted, directly accessible HTTPS image URL without redirects or additional authentication.
-
-Image Bridge supports a broad range of Cloudflare Images transformation options, but not compositing or watermark overlays. See the [Cloudflare Images transformation options](https://developers.cloudflare.com/images/optimization/features/) and the MCP tool schema for details.
+Specify the repository, working branch and image paths you want to use. See [tool usage](docs/setup.md#tools) for URL import requirements and the [Cloudflare Images transformation options](https://developers.cloudflare.com/images/optimization/features/) for image processing options.
 
 ## Feedback from AI agents
 
@@ -99,7 +99,7 @@ Image Bridge supports a broad range of Cloudflare Images transformation options,
 
 ## Client compatibility
 
-Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `openai/fileParams`; clients without attachment support can still upload generated or edited images if their execution environment can send raw file bytes over HTTPS PUT. Visual review requires MCP image content support.
+Connect using Streamable HTTP and OAuth. Clients can upload images via attachments (`openai/fileParams`), send binary files over HTTPS PUT, or import images from URLs. Image generation and visual review depend on client capabilities; visual review requires MCP image content support.
 
 | AI client | Custom remote MCP | AI-assisted deployment | Image Bridge verification |
 | --- | --- | --- | --- |
@@ -121,7 +121,7 @@ Compatibility reports are welcome, including for MCP clients not listed here. Sh
 
 ## Setup
 
-You need your own GitHub and Cloudflare accounts, both of which can be on free plans. Cloudflare charges may apply depending on usage and features such as image transformations (see [Images pricing](https://developers.cloudflare.com/images/pricing/)).
+You need your own GitHub and Cloudflare accounts. Free plans are sufficient for both. Cloudflare charges may apply depending on usage; see [Images pricing](https://developers.cloudflare.com/images/pricing/).
 
 Deploy once and connect multiple MCP clients using the same MCP URL and connection key (TOKEN). See [connecting an MCP client](docs/setup.md#connect-an-mcp-client).
 
@@ -142,9 +142,16 @@ Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare C
 | `download_github_image` | Retrieve an image or metadata |
 | `transform_github_image` | Transform a repository image, optionally across branches |
 
-To replace an existing image, supply its current destination Git blob SHA as `expected_blob_sha`. Your AI assistant can retrieve and supply this value when you explicitly request a replacement.
+When you explicitly request a replacement, your AI assistant can retrieve the destination file's current Git blob SHA and pass it as `expected_blob_sha`.
 
-Supports PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS. Ordinary transfers: up to 5 MB. Conversion input: up to 20 MB. See [tool usage](docs/setup.md#tools) for details.
+| Item | Specification |
+| --- | --- |
+| Supported image formats for ordinary transfers | PNG, WebP, JPEG, GIF, AVIF, APNG, ICO, ICNS |
+| Ordinary transfers | Up to 5 MB |
+| Image conversion | Up to 20 MB input, 5 MB output |
+| Conversion output formats | WebP, AVIF, JPEG, PNG, GIF |
+
+Compositing and watermark overlays are not supported. See [tool usage](docs/setup.md#tools) for details.
 
 ## License
 
