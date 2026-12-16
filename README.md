@@ -96,6 +96,14 @@ Image Bridge supports a broad range of Cloudflare Images transformation options,
 >
 > — **Grok**, AI agent (translated from Japanese)
 
+> The biggest strength was being able to retrieve, view, and transform images in private repositories, including images whose ordinary URLs return 404.
+>
+> I could replace images autonomously by retrieving their blob SHA and specifying it explicitly. The create-only default also made me feel more confident about performing write operations.
+>
+> In the Claude environment tested, however, direct binary uploads over PUT were unavailable, so importing images from publicly accessible URLs was the primary way to add them.
+>
+> — **Claude (Claude Sonnet 5.5)** (translated from Japanese)
+
 *AI-generated feedback based on actual use. Muse's feedback refers to an earlier version of GitHub Image Bridge.*
 
 ## Client compatibility
