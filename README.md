@@ -9,7 +9,7 @@ English | [日本語](README.ja.md)
 
 GitHub Image Bridge is a lightweight, self-hosted MCP server for transferring and transforming images between AI clients and GitHub.
 
-Save AI-generated images, retrieve assets from public and private repositories, resize images and convert formats without manually moving files. Cloudflare Workers handles image processing without passing binary image data to the model as text. Depending on the operation, this can reduce the amount of image data the AI model handles by over 99%.
+Save AI-generated images, retrieve assets from public and private repositories, resize images and convert formats without manually moving files. Image processing takes place on Cloudflare Workers. Depending on the operation, this can reduce the amount of image data the AI model handles by over 99%.
 
 [Get started](#setup) · [Example prompts](#example-prompts) · [Setup guide](docs/setup.md)
 
@@ -37,7 +37,7 @@ flowchart LR
   class H bridge
 ```
 
-Optional conversion before saving commits only the final asset. Existing files are never overwritten by default. Replacement requires an explicit request.
+Only the final image is committed. Existing files are preserved unless you explicitly request a replacement.
 
 ## Optimize images when saving
 
@@ -45,9 +45,11 @@ Ask your AI assistant to resize images, convert them to WebP or AVIF, remove bac
 
 ## Reduce unnecessary token usage
 
-For saves and transformations, Image Bridge transfers and processes image data on the server and returns compact metadata instead of Base64-encoded images. In an earlier Muse test, a 324,342-byte image transfer used under 1 KB of tool arguments and results, versus 432,456 Base64 characters. Actual token and cost savings depend on the client.
+Image Bridge saves and transforms images on the server, returning a small amount of metadata. In a test with Muse, transferring a 324,342-byte image (432,456 Base64 characters) required less than 1 KB of tool arguments and results combined.
 
-Normal downloads return image content for visual review. Metadata-only downloads return format, size and hashes; dimensions and GitHub file URLs are included when available.
+Download the image for visual review, or request metadata only to check its format, size and hashes. Image dimensions and GitHub file links are included when available.
+
+*Actual token and cost savings depend on the client.*
 
 ## Example prompts
 
@@ -61,9 +63,7 @@ Save images to an existing working branch. These examples assume `feature/design
 | Prepare transparent assets | "Remove the background from `assets/product.jpg` and save a transparent PNG as `assets/product.png`." |
 | Import an image from the web | "Save the image at this URL to `assets/reference.png`." |
 
-Specify the repository, working branch and image paths you want to use. Image creation and visual review depend on your AI client. URL imports require a trusted, directly accessible HTTPS image URL without redirects or additional authentication.
-
-Image Bridge supports a broad range of Cloudflare Images transformation options, but not compositing or watermark overlays. See the [Cloudflare Images transformation options](https://developers.cloudflare.com/images/optimization/features/) and the MCP tool schema for details.
+Specify the repository, working branch and image paths you want to use. See [tool usage](docs/setup.md#tools) for URL import requirements and the [Cloudflare Images transformation options](https://developers.cloudflare.com/images/optimization/features/) for image processing options.
 
 ## Feedback from AI agents
 
@@ -99,7 +99,7 @@ Image Bridge supports a broad range of Cloudflare Images transformation options,
 
 ## Client compatibility
 
-Uses remote MCP with Streamable HTTP and OAuth. Attachment uploads require `openai/fileParams`; clients without attachment support can still upload generated or edited images if their execution environment can send raw file bytes over HTTPS PUT. Visual review requires MCP image content support.
+Connect using Streamable HTTP and OAuth. Clients can upload images via attachments (`openai/fileParams`), send binary files over HTTPS PUT, or import images from URLs. Image generation and visual review depend on client capabilities; visual review requires MCP image content support.
 
 | AI client | Custom remote MCP | AI-assisted deployment | Image Bridge verification |
 | --- | --- | --- | --- |
@@ -121,7 +121,7 @@ Compatibility reports are welcome, including for MCP clients not listed here. Sh
 
 ## Setup
 
-You need your own GitHub and Cloudflare accounts, both of which can be on free plans. Cloudflare charges may apply depending on usage and features such as image transformations (see [Images pricing](https://developers.cloudflare.com/images/pricing/)).
+Get started with your own GitHub and Cloudflare accounts on free plans. Cloudflare charges may apply depending on usage; see [Images pricing](https://developers.cloudflare.com/images/pricing/).
 
 Deploy once and connect multiple MCP clients using the same MCP URL and connection key (TOKEN). See [connecting an MCP client](docs/setup.md#connect-an-mcp-client).
 
@@ -144,7 +144,7 @@ Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare C
 
 When you explicitly request a replacement, your AI assistant can retrieve the destination file's current Git blob SHA and pass it as `expected_blob_sha`.
 
-Supports PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS. Ordinary transfers: up to 5 MB. Conversion input: up to 20 MB. See [tool usage](docs/setup.md#tools) for details.
+Supports PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS. Ordinary transfers: up to 5 MB. Conversion input: up to 20 MB. Compositing and watermark overlays are not supported. See [tool usage](docs/setup.md#tools) for details.
 
 ## License
 
