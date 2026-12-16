@@ -9,7 +9,7 @@ English | [日本語](README.ja.md)
 
 GitHub Image Bridge is a lightweight, self-hosted MCP server for transferring and transforming images between AI clients and GitHub.
 
-Save AI-generated images, retrieve assets from public and private repositories, resize images and convert formats without manually moving files. Image processing takes place on Cloudflare Workers. Depending on the operation, this can reduce the amount of image data the AI model handles by over 99%.
+Save AI-generated images, retrieve assets from public and private repositories, resize images and convert formats without manually moving files. Image processing takes place on Cloudflare Workers. Depending on the operation, this can reduce the amount of image data the AI model handles by over 99% compared with transferring images as Base64.
 
 [Get started](#setup) · [Example prompts](#example-prompts) · [Setup guide](docs/setup.md)
 
@@ -146,7 +146,7 @@ When you explicitly request a replacement, your AI assistant can retrieve the de
 
 | Item | Specification |
 | --- | --- |
-| Supported image formats | PNG, WebP, JPEG, GIF, AVIF, APNG, ICO, ICNS |
+| Supported image formats for ordinary transfers | PNG, WebP, JPEG, GIF, AVIF, APNG, ICO, ICNS |
 | Ordinary transfers | Up to 5 MB |
 | Image conversion | Up to 20 MB input, 5 MB output |
 | Conversion output formats | WebP, AVIF, JPEG, PNG, GIF |
