@@ -9,7 +9,7 @@
 
 GitHub Image Bridgeは、AIクライアントとGitHubの間で画像の転送・変換を行う、軽量なセルフホスト型MCPサーバーです。
 
-AIで生成した画像をGitHubに保存したり、公開・非公開リポジトリの画像を取得・変換したりできます。手動でのファイルの受け渡しは不要です。画像処理はCloudflare Workers上で完結します。用途によっては、AIモデルが扱う画像データ量を99%以上削減できます。
+AIで生成した画像をGitHubに保存したり、公開・非公開リポジトリの画像を取得・変換したりできます。手動でのファイルの受け渡しは不要です。画像処理はCloudflare Workers上で完結します。用途によっては、Base64で画像を転送する場合に比べ、AIモデルが扱う画像データ量を99%以上削減できます。
 
 [導入する](#サーバーのセットアップ) · [依頼例](#aiへの依頼例) · [セットアップガイド](docs/setup.ja.md)
 
@@ -121,7 +121,7 @@ Gemini：接続、メタデータ取得、取り込み、変換、直接PUTの�
 
 ## サーバーのセットアップ
 
-自分のGitHub・Cloudflareアカウントが必要です。どちらも無料プランで利用できます。利用量に応じたCloudflareの料金は[Imagesの料金](https://developers.cloudflare.com/images/pricing/)を参照してください。
+自分のGitHub・Cloudflareアカウントが必要です。どちらも無料プランで利用できます。利用量によってはCloudflareの料金が発生します。詳細は[Imagesの料金](https://developers.cloudflare.com/images/pricing/)を参照してください。
 
 一度デプロイすれば、同じMCP URLと接続キー（TOKEN）で複数のMCPクライアントから利用できます。[MCPクライアントへの接続](docs/setup.ja.md#mcpクライアントへの接続)を参照してください。
 
@@ -146,7 +146,7 @@ AIに既存画像の差し替えを明示的に依頼すると、保存先ファ
 
 | 項目 | 仕様 |
 | --- | --- |
-| 対応画像形式 | PNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS |
+| 通常転送の対応画像形式 | PNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS |
 | 通常転送 | 最大5MB |
 | 画像変換 | 入力最大20MB・出力最大5MB |
 | 変換後の画像形式 | WebP、AVIF、JPEG、PNG、GIF |
