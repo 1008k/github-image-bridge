@@ -44,11 +44,11 @@ export async function downloadGithubImage({ repo, path, ref }, env, {
     },
     redirect: "manual",
     signal
-  }, "GitHub image download failed");
-  if (response.status !== 200) throw new ImageBridgeError(`GitHub image download failed: HTTP ${response.status}`);
+  }, "GitHub image download failed", "GITHUB_DOWNLOAD_FAILED");
+  if (response.status !== 200) throw new ImageBridgeError(`GitHub image download failed: HTTP ${response.status}`, "GITHUB_DOWNLOAD_FAILED", { http_status: response.status });
   const bytes = await readLimitedBytes(response, maxBytes, signal, "GitHub image download body read failed");
   const format = detectFormat(bytes);
-  if (!format) throw new ImageBridgeError("Unsupported image format");
+  if (!format) throw new ImageBridgeError("Unsupported image format", "UNSUPPORTED_FORMAT");
   validateDestination({ format }, { repo, path, branch: ref ?? "main", allowedOwners });
   const image = { bytes, format, mime_type: formats[format], size_bytes: bytes.length };
   if (includeFileUrl) {

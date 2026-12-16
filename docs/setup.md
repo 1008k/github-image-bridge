@@ -201,6 +201,8 @@ All three write tools accept optional `expected_blob_sha`. Only use it for an ex
 
 Successful saves return `github_url`, a GitHub file link pinned to the saved commit when available. Downloads return a file link for the specified ref or the default branch when it can be resolved. Successful transfers include `width` and `height` in pixels when available from Images.info(). Unsupported formats, missing bindings and inspection failures omit these optional fields. Alpha/transparency is not reported. Private files still require GitHub access. A pending upload grant is not a saved file.
 
+Operation errors include a machine-readable `code`, plus `http_status` or `current_blob_sha` when available. MCP errors retain human-readable text followed by a JSON details line; direct PUT errors retain the `error` field. `FILE_EXISTS`, `SHA_MISMATCH`, `EXT_MISMATCH` and other codes help distinguish failures. An observed SHA is not permission to overwrite or proof that a path is a regular file. Replace only when explicitly requested, with the existing destination checks; do not automatically retry a failed write.
+
 ## Troubleshooting
 
 | Symptom | Check |

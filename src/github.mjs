@@ -20,11 +20,11 @@ export function validateImageLocation({ path, repo, allowedOwners = "" }) {
 }
 
 export function validateDestination(image, { path, repo, branch, allowedOwners = "", expected_blob_sha }) {
-  if (expected_blob_sha !== undefined && (typeof expected_blob_sha !== "string" || !/^[a-f0-9]{40}$/.test(expected_blob_sha))) throw new ImageBridgeError("Invalid expected blob SHA");
+  if (expected_blob_sha !== undefined && (typeof expected_blob_sha !== "string" || !/^[a-f0-9]{40}$/.test(expected_blob_sha))) throw new ImageBridgeError("Invalid expected blob SHA", "INVALID_BLOB_SHA");
   validateImageLocation({ path, repo, allowedOwners });
   if (typeof branch !== "string" || !branch || branch.length > 200 || branch.startsWith("/") || branch.endsWith("/") || branch.includes("..") || branch.includes("//") || branch.includes("@{") || !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(branch)) throw new ImageBridgeError("Invalid GitHub branch or ref");
   const ext = extensions.get(path.split(".").pop().toLowerCase());
-  if (image && ext !== image.format && !(ext === "png" && image.format === "apng")) throw new ImageBridgeError("Image format does not match the file extension");
+  if (image && ext !== image.format && !(ext === "png" && image.format === "apng")) throw new ImageBridgeError("Image format does not match the file extension", "EXT_MISMATCH");
 }
 
 // Contents API can dereference symlinks and report submodules as files.
@@ -32,13 +32,13 @@ async function verifyReplacementTree({ repo, path, treeSha, expectedBlobSha, hea
   const parts = path.split("/");
   for (let i = 0; i < parts.length; i++) {
     if (!/^[a-f0-9]{40}$/.test(treeSha ?? "")) throw new ImageBridgeError("Invalid GitHub destination tree");
-    const response = await fetchForOperation(fetchImpl, `${API}/repos/${repo}/git/trees/${treeSha}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub tree check failed");
-    if (response.status !== 200) throw new ImageBridgeError(`GitHub tree check failed: HTTP ${response.status}`);
+    const response = await fetchForOperation(fetchImpl, `${API}/repos/${repo}/git/trees/${treeSha}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub tree check failed", "GITHUB_TREE_FAILED");
+    if (response.status !== 200) throw new ImageBridgeError(`GitHub tree check failed: HTTP ${response.status}`, "GITHUB_TREE_FAILED", { http_status: response.status });
     const tree = await response.json();
     if (tree.truncated || !Array.isArray(tree.tree)) throw new ImageBridgeError("Incomplete GitHub destination tree");
     const entry = tree.tree.find(item => item.path === parts[i]);
     if (i === parts.length - 1) {
-      if (entry?.type !== "blob" || !["100644", "100755"].includes(entry.mode) || entry.sha !== expectedBlobSha) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file");
+      if (entry?.type !== "blob" || !["100644", "100755"].includes(entry.mode) || entry.sha !== expectedBlobSha) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file", "SHA_MISMATCH");
     } else {
       if (entry?.type !== "tree" || entry.mode !== "040000") throw new ImageBridgeError("Destination path is not a regular directory");
       treeSha = entry.sha;
@@ -57,20 +57,30 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
     "user-agent": "github-image-bridge"
   };
   // ブランチが存在することを確認し、既定ブランチへのフォールバックを防ぐ。
-  const branchCheck = await fetchForOperation(fetchImpl, `${API}/repos/${repo}/branches/${encodeURIComponent(branch)}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub branch check failed");
-  if (branchCheck.status !== 200) throw new ImageBridgeError(`GitHub branch check failed: HTTP ${branchCheck.status}`);
+  const branchCheck = await fetchForOperation(fetchImpl, `${API}/repos/${repo}/branches/${encodeURIComponent(branch)}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub branch check failed", "GITHUB_BRANCH_FAILED");
+  if (branchCheck.status !== 200) throw new ImageBridgeError(`GitHub branch check failed: HTTP ${branchCheck.status}`, "GITHUB_BRANCH_FAILED", { http_status: branchCheck.status });
   // SHAを指定した場合だけ既存ファイルの更新を許可する。
-  const probe = await fetchForOperation(fetchImpl, url + "?ref=" + encodeURIComponent(branch), { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub destination check failed");
+  const probe = await fetchForOperation(fetchImpl, url + "?ref=" + encodeURIComponent(branch), { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub destination check failed", "GITHUB_DESTINATION_FAILED");
   if (probe.status === 200) {
-    if (expected_blob_sha === undefined) throw new ImageBridgeError("Destination file already exists; refusing to overwrite");
+    if (expected_blob_sha === undefined) {
+      // Contents API can dereference links. This is only an observed SHA, not authorization
+      // to replace; the normal replacement checks must still run on any subsequent request.
+      let existing;
+      try { existing = await probe.json(); } catch { /* conflict still applies */ }
+      throw new ImageBridgeError("Destination file already exists; refusing to overwrite", "FILE_EXISTS", {
+        current_blob_sha: existing?.type === "file" ? existing.sha : undefined
+      });
+    }
     const existing = await probe.json();
-    if (existing.type !== "file" || existing.sha !== expected_blob_sha) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file");
+    if (existing.type !== "file" || existing.sha !== expected_blob_sha) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file", "SHA_MISMATCH", {
+      current_blob_sha: existing.type === "file" ? existing.sha : undefined
+    });
     const branchInfo = await branchCheck.json();
     await verifyReplacementTree({ repo, path, treeSha: branchInfo.commit?.commit?.tree?.sha, expectedBlobSha: expected_blob_sha, headers, fetchImpl });
   } else if (probe.status === 404) {
-    if (expected_blob_sha !== undefined) throw new ImageBridgeError("Destination file does not exist; refusing to replace");
+    if (expected_blob_sha !== undefined) throw new ImageBridgeError("Destination file does not exist; refusing to replace", "FILE_NOT_FOUND");
   } else {
-    throw new ImageBridgeError(`GitHub destination check failed: HTTP ${probe.status}`);
+    throw new ImageBridgeError(`GitHub destination check failed: HTTP ${probe.status}`, "GITHUB_DESTINATION_FAILED", { http_status: probe.status });
   }
   // 大きな画像でも引数の上限に達しないよう、分割してエンコードする。
   let binary = "";
@@ -81,8 +91,8 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
     branch,
     ...(expected_blob_sha === undefined ? {} : { sha: expected_blob_sha })
   });
-  const response = await fetchForOperation(fetchImpl, url, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub upload failed");
-  if (response.status !== (expected_blob_sha === undefined ? 201 : 200)) throw new ImageBridgeError(`GitHub upload failed: HTTP ${response.status}`);
+  const response = await fetchForOperation(fetchImpl, url, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub upload failed", "GITHUB_WRITE_FAILED");
+  if (response.status !== (expected_blob_sha === undefined ? 201 : 200)) throw new ImageBridgeError(`GitHub upload failed: HTTP ${response.status}`, "GITHUB_WRITE_FAILED", { http_status: response.status });
   const result = await response.json();
   return { repo, branch, path, github_url: githubFileUrl(repo, /^[a-f0-9]{40}$/.test(result.commit?.sha ?? "") ? result.commit.sha : branch, path), commit_sha: result.commit?.sha ?? null, blob_sha: result.content?.sha ?? null, size_bytes: image.size_bytes, sha256: image.sha256, format: image.format };
 }

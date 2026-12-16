@@ -1,4 +1,4 @@
-import { ImageBridgeError, publicErrorMessage } from "./errors.mjs";
+import { ImageBridgeError, publicErrorMessage, publicErrorDetails } from "./errors.mjs";
 import { serverOrigin, validAccessSecret } from "./authorization.mjs";
 import { readImageBody } from "./inspect.mjs";
 import { uploadGithubImage, validateUpload } from "./upload.mjs";
@@ -75,6 +75,6 @@ export async function handleDirectUpload(req, env, { now = Date.now, upload } = 
     });
     return reply(result);
   } catch (error) {
-    return reply({ error: publicErrorMessage(error) }, error instanceof ImageBridgeError ? 400 : 500);
+    return reply({ error: publicErrorMessage(error), ...publicErrorDetails(error) }, error instanceof ImageBridgeError ? 400 : 500);
   }
 }

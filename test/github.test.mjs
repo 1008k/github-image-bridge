@@ -164,3 +164,16 @@ test("差し替え先の実体をツリーで確認し、特殊ファイルや�
 test("GitHub file links preserve nested refs and encode path segments", () => {
   assert.equal(githubFileUrl("example-owner/images", "feature/icons", "assets/icon@2x.png"), "https://github.com/example-owner/images/blob/feature/icons/assets/icon%402x.png");
 });
+
+test("existing file error returns observed SHA without writing", async () => {
+  const sha = "a".repeat(40);
+  for (const existing of [{ type: "file", sha }, { type: "symlink", sha }, { type: "file", sha: "secret" }]) {
+    let calls = 0;
+    await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", fetchImpl: async (url, request) => {
+      calls++;
+      assert.notEqual(request.method, "PUT");
+      return url.includes("/branches/") ? Response.json({ name: options.branch }) : Response.json(existing);
+    } }), error => error.code === "FILE_EXISTS" && error.current_blob_sha === (existing.type === "file" && existing.sha === sha ? sha : undefined));
+    assert.equal(calls, 2);
+  }
+});

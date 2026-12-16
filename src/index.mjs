@@ -1,4 +1,4 @@
-import { ImageBridgeError, publicErrorMessage } from "./errors.mjs";
+import { ImageBridgeError, publicToolError } from "./errors.mjs";
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import pkg from "../package.json" with { type: "json" };
@@ -52,10 +52,7 @@ const resultContent = result => ({
   structuredContent: result,
   content: [{ type: "text", text: JSON.stringify(result) }]
 });
-const errorContent = error => ({
-  isError: true,
-  content: [{ type: "text", text: publicErrorMessage(error) }]
-});
+const errorContent = publicToolError;
 export const conversionSchema = z.strictObject({
   format: z.enum(conversionFormats),
   quality: z.number().optional(),

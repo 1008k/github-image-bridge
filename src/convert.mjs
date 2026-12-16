@@ -43,9 +43,9 @@ export async function convertImage(source, { format, quality, anim, ...transform
     if (Object.keys(transform).length) image = image.transform(transform);
     response = (await image.output(output)).response();
   } catch {
-    throw new ImageBridgeError("Image transformation failed");
+    throw new ImageBridgeError("Image transformation failed", "TRANSFORM_FAILED");
   }
-  if (!response.ok) throw new ImageBridgeError(`Image transformation failed: HTTP ${response.status}`);
+  if (!response.ok) throw new ImageBridgeError(`Image transformation failed: HTTP ${response.status}`, "TRANSFORM_FAILED", { http_status: response.status });
   const bytes = await readLimitedBytes(response, undefined, undefined, "Transformed image body read failed");
   const actualFormat = detectFormat(bytes);
   if (actualFormat !== format) throw new ImageBridgeError("Transformed image format does not match the requested format");
