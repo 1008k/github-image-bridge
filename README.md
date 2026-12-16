@@ -9,7 +9,7 @@ English | [日本語](README.ja.md)
 
 GitHub Image Bridge is a lightweight, self-hosted MCP server for transferring and transforming images between AI clients and GitHub.
 
-Save AI-generated images, retrieve assets from public and private repositories, resize images and convert formats without manually moving files. Image processing runs on Cloudflare Workers, so image binaries never pass through the model as text — depending on the operation, the data exchanged with the model can shrink by over 99%.
+Save AI-generated images, retrieve assets from public and private repositories, resize images and convert formats without manually moving files. Cloudflare Workers handles image processing without passing binary image data to the model as text. Depending on the operation, this can reduce the amount of image data the AI model handles by over 99%.
 
 [Get started](#setup) · [Example prompts](#example-prompts) · [Setup guide](docs/setup.md)
 
@@ -41,11 +41,11 @@ Optional conversion before saving commits only the final asset. Existing files a
 
 ## Optimize images when saving
 
-Ask your AI assistant to convert to WebP or AVIF, resize, remove backgrounds with AI, crop, adjust colors and more using Cloudflare Images. Optimize images as you add them and save the results directly to GitHub.
+Ask your AI assistant to resize images, convert them to WebP or AVIF, remove backgrounds, crop or adjust colors. Cloudflare Images processes them before they are saved to GitHub.
 
 ## Reduce unnecessary token usage
 
-Image Bridge transfers and processes binary data on the server, returning compact metadata rather than Base64. In an earlier Muse test, a 324,342-byte image transfer used under 1 KB of tool arguments and results, versus 432,456 Base64 characters. Actual token and cost savings depend on the client.
+For saves and transformations, Image Bridge transfers and processes image data on the server and returns compact metadata instead of Base64-encoded images. In an earlier Muse test, a 324,342-byte image transfer used under 1 KB of tool arguments and results, versus 432,456 Base64 characters. Actual token and cost savings depend on the client.
 
 Normal downloads return image content for visual review. Metadata-only downloads return format, size and hashes; dimensions and GitHub file URLs are included when available.
 
@@ -61,7 +61,7 @@ Save images to an existing working branch. These examples assume `feature/design
 | Prepare transparent assets | "Remove the background from `assets/product.jpg` and save a transparent PNG as `assets/product.png`." |
 | Import an image from the web | "Save the image at this URL to `assets/reference.png`." |
 
-Use your actual repository, branch and image paths in these example prompts. Image creation and visual review depend on your AI client. URL imports require a trusted, directly accessible HTTPS image URL without redirects or additional authentication.
+Specify the repository, working branch and image paths you want to use. Image creation and visual review depend on your AI client. URL imports require a trusted, directly accessible HTTPS image URL without redirects or additional authentication.
 
 Image Bridge supports a broad range of Cloudflare Images transformation options, but not compositing or watermark overlays. See the [Cloudflare Images transformation options](https://developers.cloudflare.com/images/optimization/features/) and the MCP tool schema for details.
 
@@ -142,7 +142,7 @@ Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare C
 | `download_github_image` | Retrieve an image or metadata |
 | `transform_github_image` | Transform a repository image, optionally across branches |
 
-To replace an existing image, supply its current destination Git blob SHA as `expected_blob_sha`. Your AI assistant can retrieve and supply this value when you explicitly request a replacement.
+When you explicitly request a replacement, your AI assistant can retrieve the destination file's current Git blob SHA and pass it as `expected_blob_sha`.
 
 Supports PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS. Ordinary transfers: up to 5 MB. Conversion input: up to 20 MB. See [tool usage](docs/setup.md#tools) for details.
 
