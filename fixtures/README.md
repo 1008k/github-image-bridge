@@ -1,0 +1,26 @@
+# Live MCP test fixtures
+
+Use repository `1008k/github-image-bridge`, ref `test/image-bridge`, for manual release verification. These fixtures are fixed inputs reused from existing project assets and test outputs; do not overwrite them. This branch is not a release branch and must not be merged into main.
+
+| File (under fixtures/) | Format | Bytes | Git blob SHA | SHA-256 |
+| --- | --- | ---: | --- | --- |
+| `logo.webp` | webp | 124200 | `b61e9bcfce66190470089561688a09f7fedea489` | `a832fbee6fdeed4e60f41f5333c145270ccea6e83b5d8316a03825d7869baf0f` |
+| `logo.png` | png | 41165 | `9bd3d21b929014ecfd5c3a344b3202160383d3a3` | `65d6d260facbd6a1c2e18e68dad97c33b1fb499989a874d9ff848d324ea6cece` |
+| `medium.jpg` | jpeg | 504404 | `73dc35eea33e6b2e5723e86273abcb0c6d87fa13` | `5c4c60a7bad5cc6c9240aeced413e7955b834eaabaafbddcdffc1c2abf3a0c8c` |
+
+Dimensions are not yet independently recorded. The 2–5 MB fixture is still missing; do not treat medium.jpg as a large-image test.
+
+## Run a client check
+
+Use a fresh output prefix `tmp/bridge-test/<server-version>/<client>/<run-id>/` on this same branch. Never write to main, fixtures/, or another run's output. Leave previous test files intact unless cleanup is explicitly authorized.
+
+1. Record server version from /health when accessible, client/model version and date; distinguish unknown values from verified ones.
+2. Download each fixture with metadata_only=true and compare format, bytes and both hashes above. Download normally and check actual image display independently of tool success. Check dimensions against independent decoding when available, and verify GitHub file URLs if returned.
+3. Import a fixture from its public raw HTTPS URL pinned to a known commit (no redirect), saving under the output prefix. Compare hashes. Transform a fixture to a different format and smaller width; verify actual output metadata and source hashes.
+4. Explicitly request replacement of a disposable output: missing and wrong expected_blob_sha must fail without writes; correct current blob SHA must succeed. Record error messages and codes if present. Test extension mismatch and non-image rejection. Never automatically retry an ambiguous write.
+5. Test cross-ref save from a pinned source commit to the test branch. Confirm the original is unchanged.
+6. If supported, request direct PUT authorization and perform binary PUT with an authorized HTTPS client; verify saved metadata and hash. Record authorization issuance separately from successful transfer. Test attachments if the client supports them. Never log tokens or signed URLs.
+7. For private-repository checks, use a separately authorized private test branch and non-sensitive fixtures; do not copy private assets or identifiers into public reports. Skip when unavailable.
+8. When a verified 2–5 MB fixture becomes available, test normal download and metadata-only separately. Keep malformed and over-limit cases in automated tests unless specifically needed for live verification.
+
+Report pass / fail / not tested per operation, actual metadata, image visibility, any manual intervention and client limitations. Do not claim a passing result solely from a tool call. Record results in the relevant release PR or issue; keep credentials out of reports. No new automated workflow or deployment is required.
