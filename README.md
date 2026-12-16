@@ -132,6 +132,8 @@ Compatibility reports are welcome, including for MCP clients not listed here. Sh
 
 You need your own GitHub and Cloudflare accounts, both of which can be on free plans. Cloudflare charges may apply depending on usage and features such as image transformations (see [Images pricing](https://developers.cloudflare.com/images/pricing/)).
 
+Deploy once and connect multiple MCP clients using the same MCP URL and connection key (TOKEN). See [connecting an MCP client](docs/setup.md#connect-an-mcp-client).
+
 ### Ask an AI agent
 
 > Follow https://github.com/1008k/github-image-bridge/blob/main/docs/setup.md to deploy GitHub Image Bridge to my Cloudflare account and register it with my MCP client. Guide me through required authorizations and secure credential entry.
