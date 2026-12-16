@@ -211,6 +211,8 @@ PNG、WebP、JPEG（`.jpg` / `.jpeg`）、GIF、AVIF、APNG、ICO、ICNSに対�
 
 操作エラーには `code` と、取得可能な場合は `http_status`・`current_blob_sha` が含まれます。MCPでは従来のメッセージにJSON形式の詳細行を追加し、直接PUTでは既存の `error` フィールドを維持します。`FILE_EXISTS`・`SHA_MISMATCH`・`EXT_MISMATCH` などで失敗を区別できます。観測したSHAは上書き許可や通常ファイルの保証ではありません。差し替えは明示された場合だけ既存の保存先検証を経て実行し、失敗した書き込みを自動再試行しないでください。
 
+`GITHUB_WRITE_UNKNOWN` は保存結果を確定できない通信失敗です。再試行前に保存先を取得して内容を確認してください。GitHubが保存成功を返した後に応答本文を取得できない場合、保存結果は成功として扱い、取得できなかった `commit_sha`・`blob_sha` は `null`、閲覧URLは保存先ブランチを指します。
+
 ## トラブルシューティング
 
 | 症状 | 確認箇所 |

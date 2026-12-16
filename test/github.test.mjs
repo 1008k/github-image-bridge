@@ -177,3 +177,41 @@ test("existing file error returns observed SHA without writing", async () => {
     assert.equal(calls, 2);
   }
 });
+
+test("a confirmed write remains successful when its response body cannot be read", async () => {
+  for (const body of ["not json", "null", '{"commit":{"sha":123},"content":{"sha":false}}']) {
+    let writes = 0;
+    const result = await uploadImageToGitHub(image, { ...options, path: "image.png", fetchImpl: async (url, request) => {
+      if (url.includes("/branches/")) return Response.json(branchInfo);
+      if (request.method === "PUT") { writes++; return new Response(body, { status: 201 }); }
+      return new Response(null, { status: 404 });
+    } });
+    assert.equal(writes, 1);
+    assert.equal(result.commit_sha, null);
+    assert.equal(result.blob_sha, null);
+    assert.equal(result.github_url, "https://github.com/example-owner/images/blob/feature-image/image.png");
+    assert.equal(result.sha256, image.sha256);
+  }
+});
+
+test("an interrupted write has an unknown outcome and is not retried", async () => {
+  let writes = 0;
+  await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", fetchImpl: async (url, request) => {
+    if (url.includes("/branches/")) return Response.json(branchInfo);
+    if (request.method === "PUT") { writes++; throw new Error("private details"); }
+    return new Response(null, { status: 404 });
+  } }), { code: "GITHUB_WRITE_UNKNOWN", message: "GitHub upload outcome unknown; verify the destination before retrying" });
+  assert.equal(writes, 1);
+});
+
+test("unreadable replacement preflight responses prevent writes", async () => {
+  for (const stage of ["branch", "destination", "tree"]) {
+    const sha = "a".repeat(40);
+    await assert.rejects(uploadImageToGitHub(image, { ...options, path: "image.png", expected_blob_sha: sha, fetchImpl: async (url, request) => {
+      assert.notEqual(request.method, "PUT");
+      if (url.includes("/branches/")) return stage === "branch" ? new Response("invalid") : Response.json(branchInfo);
+      if (url.includes("/git/trees/")) return new Response("invalid");
+      return stage === "destination" ? new Response("invalid") : Response.json({ type: "file", sha });
+    } }), { code: ({ branch: "GITHUB_BRANCH_FAILED", destination: "GITHUB_DESTINATION_FAILED", tree: "GITHUB_TREE_FAILED" })[stage] });
+  }
+});

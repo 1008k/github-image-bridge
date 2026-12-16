@@ -27,6 +27,16 @@ export function validateDestination(image, { path, repo, branch, allowedOwners =
   if (image && ext !== image.format && !(ext === "png" && image.format === "apng")) throw new ImageBridgeError("Image format does not match the file extension", "EXT_MISMATCH");
 }
 
+async function readGitHubObject(response, operation, code) {
+  try {
+    const value = await response.json();
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid object");
+    return value;
+  } catch {
+    throw new ImageBridgeError(operation + ": invalid or unreadable response", code, { http_status: response.status });
+  }
+}
+
 // Contents API can dereference symlinks and report submodules as files.
 async function verifyReplacementTree({ repo, path, treeSha, expectedBlobSha, headers, fetchImpl }) {
   const parts = path.split("/");
@@ -34,7 +44,7 @@ async function verifyReplacementTree({ repo, path, treeSha, expectedBlobSha, hea
     if (!/^[a-f0-9]{40}$/.test(treeSha ?? "")) throw new ImageBridgeError("Invalid GitHub destination tree");
     const response = await fetchForOperation(fetchImpl, `${API}/repos/${repo}/git/trees/${treeSha}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub tree check failed", "GITHUB_TREE_FAILED");
     if (response.status !== 200) throw new ImageBridgeError(`GitHub tree check failed: HTTP ${response.status}`, "GITHUB_TREE_FAILED", { http_status: response.status });
-    const tree = await response.json();
+    const tree = await readGitHubObject(response, "GitHub tree check failed", "GITHUB_TREE_FAILED");
     if (tree.truncated || !Array.isArray(tree.tree)) throw new ImageBridgeError("Incomplete GitHub destination tree");
     const entry = tree.tree.find(item => item.path === parts[i]);
     if (i === parts.length - 1) {
@@ -71,11 +81,11 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
         current_blob_sha: existing?.type === "file" ? existing.sha : undefined
       });
     }
-    const existing = await probe.json();
+    const existing = await readGitHubObject(probe, "GitHub destination check failed", "GITHUB_DESTINATION_FAILED");
     if (existing.type !== "file" || existing.sha !== expected_blob_sha) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file", "SHA_MISMATCH", {
       current_blob_sha: existing.type === "file" ? existing.sha : undefined
     });
-    const branchInfo = await branchCheck.json();
+    const branchInfo = await readGitHubObject(branchCheck, "GitHub branch check failed", "GITHUB_BRANCH_FAILED");
     await verifyReplacementTree({ repo, path, treeSha: branchInfo.commit?.commit?.tree?.sha, expectedBlobSha: expected_blob_sha, headers, fetchImpl });
   } else if (probe.status === 404) {
     if (expected_blob_sha !== undefined) throw new ImageBridgeError("Destination file does not exist; refusing to replace", "FILE_NOT_FOUND");
@@ -91,10 +101,19 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
     branch,
     ...(expected_blob_sha === undefined ? {} : { sha: expected_blob_sha })
   });
-  const response = await fetchForOperation(fetchImpl, url, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub upload failed", "GITHUB_WRITE_FAILED");
+  let response;
+  try {
+    response = await fetchForOperation(fetchImpl, url, { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub upload failed", "GITHUB_WRITE_FAILED");
+  } catch {
+    throw new ImageBridgeError("GitHub upload outcome unknown; verify the destination before retrying", "GITHUB_WRITE_UNKNOWN");
+  }
   if (response.status !== (expected_blob_sha === undefined ? 201 : 200)) throw new ImageBridgeError(`GitHub upload failed: HTTP ${response.status}`, "GITHUB_WRITE_FAILED", { http_status: response.status });
-  const result = await response.json();
-  return { repo, branch, path, github_url: githubFileUrl(repo, /^[a-f0-9]{40}$/.test(result.commit?.sha ?? "") ? result.commit.sha : branch, path), commit_sha: result.commit?.sha ?? null, blob_sha: result.content?.sha ?? null, size_bytes: image.size_bytes, sha256: image.sha256, format: image.format };
+  // A successful HTTP status confirms the write even if the response body is unavailable.
+  // Missing commit/blob identifiers are already representable as null; do not retry the write.
+  let result;
+  try { result = await readGitHubObject(response, "GitHub upload response", "GITHUB_WRITE_FAILED"); }
+  catch { result = {}; }
+  return { repo, branch, path, github_url: githubFileUrl(repo, /^[a-f0-9]{40}$/.test(result.commit?.sha ?? "") ? result.commit.sha : branch, path), commit_sha: typeof result.commit?.sha === "string" ? result.commit.sha : null, blob_sha: typeof result.content?.sha === "string" ? result.content.sha : null, size_bytes: image.size_bytes, sha256: image.sha256, format: image.format };
 }
 
 export function githubToken(env) {
