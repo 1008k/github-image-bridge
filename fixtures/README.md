@@ -7,8 +7,9 @@ Use repository `1008k/github-image-bridge`, ref `test/image-bridge`, for manual 
 | `logo.webp` | webp | 1406 × 379 | 124200 | `b61e9bcfce66190470089561688a09f7fedea489` | `a832fbee6fdeed4e60f41f5333c145270ccea6e83b5d8316a03825d7869baf0f` |
 | `logo.png` | png | 400 × 107 | 41165 | `9bd3d21b929014ecfd5c3a344b3202160383d3a3` | `65d6d260facbd6a1c2e18e68dad97c33b1fb499989a874d9ff848d324ea6cece` |
 | `medium.jpg` | jpeg | 1200 × 630 | 504404 | `73dc35eea33e6b2e5723e86273abcb0c6d87fa13` | `5c4c60a7bad5cc6c9240aeced413e7955b834eaabaafbddcdffc1c2abf3a0c8c` |
+| `large.png` | png | Pending independent inspection | 4346485 | `77b08fc73955cf262dc30b58f3a54dfa5d28695f` | `9a4490edea98f6c285c67c2a611711c2f848be60c3a09b120f3a5dac4b4f55d4` |
 
-Dimensions were independently read from the PNG IHDR, WebP image header and JPEG SOF markers in the retrieved original bytes. The 2–5 MB fixture is still missing; do not treat medium.jpg as a large-image test.
+Dimensions were independently read from the PNG IHDR, WebP image header and JPEG SOF markers in the retrieved original bytes. The large PNG was generated from medium.jpg using Image Bridge with a requested size of 3600 × 1890. Its dimensions still need independent inspection.
 
 ## Run a client check
 
@@ -21,6 +22,6 @@ Use a fresh output prefix `tmp/bridge-test/<server-version>/<client>/<run-id>/` 
 5. Test cross-ref save from a pinned source commit to the test branch. Confirm the original is unchanged.
 6. If supported, request direct PUT authorization and perform binary PUT with an authorized HTTPS client; verify saved metadata and hash. Record authorization issuance separately from successful transfer. Test attachments if the client supports them. Never log tokens or signed URLs.
 7. For private-repository checks, use a separately authorized private test branch and non-sensitive fixtures; do not copy private assets or identifiers into public reports. Skip when unavailable.
-8. When a verified 2–5 MB fixture becomes available, test normal download and metadata-only separately. Keep malformed and over-limit cases in automated tests unless specifically needed for live verification.
+8. Test large.png (2–5 MB) with normal download and metadata-only separately. Record payload delivery separately from visual display. Keep malformed and over-limit cases in automated tests unless specifically needed for live verification.
 
 Report pass / fail / not tested per operation, actual metadata, image visibility, any manual intervention and client limitations. Do not claim a passing result solely from a tool call. Record results in the relevant release PR or issue; keep credentials out of reports. No new automated workflow or deployment is required.
