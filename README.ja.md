@@ -2,7 +2,7 @@
 
 [English](README.md) | 日本語
 
-<img src="assets/brand/logo-horizontal.webp" alt="GitHub Image Bridge" width="480">
+<img src="assets/brand/eyecatch.webp" alt="GitHub Image Bridge" width="720">
 
 **AI ⇄ GitHub = 😑**  
 **AI ⇄ Image Bridge ⇄ GitHub = 👌**
