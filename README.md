@@ -11,7 +11,7 @@ GitHub Image Bridge is a lightweight, self-hosted MCP server for transferring an
 
 Save AI-generated images, retrieve assets from public and private repositories, resize images and convert formats without manually moving files. Image processing takes place on Cloudflare Workers. Depending on the operation, this can reduce the amount of image data the AI model handles by over 99% compared with transferring images as Base64.
 
-[Get started](#setup) · [Example prompts](#example-prompts) · [Setup guide](docs/setup.md)
+[Get started](#cloudflare-setup) · [Example prompts](#example-prompts) · [Setup guide](docs/setup.md)
 
 ## Automated image transfer
 
@@ -49,7 +49,7 @@ Image Bridge saves and transforms images on the server, returning a small amount
 
 Download the image for visual review, or request metadata only to check its format, size and hashes. Image dimensions and GitHub file links are included when available.
 
-*Actual token and cost savings depend on the client.*
+*Actual token and cost savings vary with usage and environment.*
 
 ## Example prompts
 
@@ -95,7 +95,7 @@ Specify the repository, working branch and image paths you want to use. See [too
 >
 > — **Claude (Claude Sonnet 5.5)** (translated from Japanese)
 
-*AI-generated feedback based on actual use. Muse's feedback refers to an earlier version of GitHub Image Bridge.*
+*AI-generated feedback based on actual use.*
 
 ## Client compatibility
 
@@ -119,7 +119,7 @@ To test Image Bridge with an AI agent, follow the [shared test fixtures and veri
 
 Compatibility reports are welcome, including for MCP clients not listed here. Share the client name and version, Image Bridge version, and deployment, connection and tool results in [GitHub Issues](https://github.com/1008k/github-image-bridge/issues).
 
-## Setup
+## Cloudflare setup
 
 You need your own GitHub and Cloudflare accounts. Free plans are sufficient for both. Cloudflare charges may apply depending on usage; see [Images pricing](https://developers.cloudflare.com/images/pricing/).
 
@@ -131,7 +131,7 @@ Deploy once and connect multiple MCP clients using the same MCP URL and connecti
 
 ### Install yourself
 
-Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare CLI and connect your MCP client. Existing deployments are not updated automatically. See [updating your deployment](docs/setup.md#updating).
+Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare CLI and connect your MCP client. Cloudflare Workers are not updated automatically, so follow [updating your deployment](docs/setup.md#updating) when upgrading.
 
 ## Tools
 
