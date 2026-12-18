@@ -11,7 +11,7 @@ GitHub Image Bridgeは、AIクライアントとGitHubの間で画像の転送�
 
 AIで生成した画像をGitHubに保存したり、公開・非公開リポジトリの画像を取得・変換したりできます。手動でのファイルの受け渡しは不要です。画像処理はCloudflare Workers上で完結します。用途によっては、Base64で画像を転送する場合に比べ、AIモデルが扱う画像データ量を99%以上削減できます。
 
-[導入する](#サーバーのセットアップ) · [依頼例](#aiへの依頼例) · [セットアップガイド](docs/setup.ja.md)
+[導入する](#cloudflareのセットアップ) · [依頼例](#aiへの依頼例) · [セットアップガイド](docs/setup.ja.md)
 
 ## 画像の受け渡しを自動化
 
@@ -49,7 +49,7 @@ AIに依頼するだけで、リサイズ、WebP・AVIFへの変換、AIによ�
 
 目視確認には通常の画像取得を、形式・容量・ハッシュの確認にはメタデータのみの取得を利用できます。画像の幅・高さとGitHub上のファイルへのリンクも、取得できる場合は返します。
 
-*実際のトークン削減量や料金への効果はクライアントに依存します。*
+*実際のトークン削減量や料金への効果は利用方法や環境によって異なります。*
 
 ## AIへの依頼例
 
@@ -95,7 +95,7 @@ AIに依頼するだけで、リサイズ、WebP・AVIFへの変換、AIによ�
 >
 > — **Claude（Claude Sonnet 5.5）**
 
-*実際の利用に基づくAIエージェントの生成コメントです。Museのコメントは従来版の利用時のものです。*
+*実際の利用に基づくAIエージェントの生成コメントです。*
 
 ## 対応クライアント
 
@@ -119,9 +119,9 @@ Gemini：接続、メタデータ取得、取り込み、変換、直接PUTの�
 
 表にないMCPクライアントも含め、動作確認の報告を歓迎します。利用したクライアント名とバージョン、Image Bridgeのバージョン、デプロイ・接続・各ツールの結果を [GitHub Issues](https://github.com/1008k/github-image-bridge/issues) でお知らせください。
 
-## サーバーのセットアップ
+## Cloudflareのセットアップ
 
-自分のGitHub・Cloudflareアカウントが必要です。どちらも無料プランで利用できます。利用量によってはCloudflareの料金が発生します。詳細は[Imagesの料金](https://developers.cloudflare.com/images/pricing/)を参照してください。
+自分のGitHub・Cloudflareアカウントが必要です。どちらも無料プランで利用できます。利用量によってはCloudflareの料金が発生する場合があります。詳細は[Imagesの料金](https://developers.cloudflare.com/images/pricing/)を参照してください。
 
 一度デプロイすれば、同じMCP URLと接続キー（TOKEN）で複数のMCPクライアントから利用できます。[MCPクライアントへの接続](docs/setup.ja.md#mcpクライアントへの接続)を参照してください。
 
@@ -131,7 +131,7 @@ Gemini：接続、メタデータ取得、取り込み、変換、直接PUTの�
 
 ### 自分で導入する
 
-[セットアップガイド](docs/setup.ja.md) に従い、公式Cloudflare CLIでデプロイし、MCPクライアントに接続します。Cloudflare上のWorkerは自動更新されません。[更新手順](docs/setup.ja.md#更新運用)を参照してください。
+[セットアップガイド](docs/setup.ja.md) に従い、公式Cloudflare CLIでデプロイし、MCPクライアントに接続します。Cloudflare上のWorkerは自動更新されないため、バージョンアップする際は[更新手順](docs/setup.ja.md#更新運用)を参照してください。
 
 ## ツール
 
