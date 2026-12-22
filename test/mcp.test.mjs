@@ -30,7 +30,7 @@ async function rpc(method, params) {
 
 test("MCP tools retain compatible schemas, image content, grants and errors", async t => {
   const tools = (await rpc("tools/list", {})).tools;
-  assert.deepEqual(tools.map(tool => tool.name).sort(), ["download_github_image", "import_github_image", "transform_github_image", "upload_github_image"]);
+  assert.deepEqual(tools.map(tool => tool.name).sort(), ["copy_github_image", "download_github_image", "import_github_image", "transform_github_image", "upload_github_image"]);
   assert.equal(tools.find(tool => tool.name === "download_github_image").outputSchema, undefined);
   assert.ok(tools.find(tool => tool.name === "upload_github_image").outputSchema);
   const input = { repo: "example-owner/images", path: "image.png", ref: "test/images" };
