@@ -104,3 +104,14 @@ test("transformation metadata describes final bytes", async () => {
   assert.equal(result.width, 320);
   assert.equal(result.height, 200);
 });
+
+test("別リポジトリへの変換は保存先ブランチを明示する", async () => {
+  const { calls, env, deps } = setup();
+  const input = { ...args, destination_repo: "example-owner/other" };
+  await assert.rejects(transformGithubImage(input, env, deps), /branch is required/);
+  await assert.rejects(transformGithubImage({ ...input, destination_repo: "other/images", branch: "work" }, env, deps), /owner/);
+  assert.deepEqual(calls, []);
+  await transformGithubImage(transformSchema.parse({ ...input, branch: "work" }), env, deps);
+  assert.equal(calls[0][1].repo, args.repo);
+  assert.equal(calls.find(c => c[0] === "upload")[1].repo, input.destination_repo);
+});
