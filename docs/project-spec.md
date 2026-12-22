@@ -18,8 +18,7 @@ AIクライアントとGitHub間の画像転送・基本的な最適化を、手
 | `upload_github_image` | `repo`・`branch`・`path`、任意`file`。添付は`openai/fileParams`（`file_id`・`download_url`）。省略時は直接PUT認証を発行 |
 | `import_github_image` | `repo`・`branch`・`path`・HTTPS URLから追加 |
 | `download_github_image` | `repo`・`path`・任意`ref`（既定ブランチ）、`metadata_only`。Raw APIから取得し、標準MCP `image`を返す。`metadata_only`では画像を省略 |
-| `copy_github_image` | `repo`・`path`・`ref`・`branch`・`output_path`、任意`destination_repo`。元バイト列を保持してコピー（通常転送上限、Images Binding不要） |
-| `transform_github_image` | `repo`・`path`・`ref`・`output_path`・`format`、任意`destination_repo`・`branch`（同一リポジトリでは既定`ref`、別リポジトリでは必須）と変換オプション。元画像を保持 |
+| `transform_github_image` | `repo`・`path`・`ref`・`output_path`、任意`destination_repo`・`branch`（同一リポジトリでは既定`ref`、別リポジトリでは必須）・`format`と変換オプション。変換指定なしは元バイト列を保持してコピー（通常転送上限、Images Binding不要）。変換オプション指定時は`format`必須。元画像を保持 |
 
 - 添付・URL・直接PUTは形式・サイズ・保存先の検証を共有する。追加・取り込み時の任意`transform`を含め、変換にはImages Bindingと書き込み可能なPATが必要で、成功した最終画像だけを保存する。
 - 保存先は実在ブランチ。既定は新規追加とし、明示的な差し替え時のみ現在のGit blob SHAを`expected_blob_sha`に指定する。Git Trees APIで通常ファイル・実体・SHAを確認し、Contents APIにもSHAを渡して競合を防ぐ。不正な確認応答・未作成・不一致は拒否する。
