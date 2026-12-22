@@ -6,7 +6,6 @@ import { uploadGithubImage } from "./upload.mjs";
 import { prepareUpload } from "./direct-upload.mjs";
 import { downloadGithubImage, imageToMcpContent, imageMetadata } from "./download.mjs";
 import { transformGithubImage, conversionFormats, MAX_CONVERSION_INPUT_BYTES } from "./convert.mjs";
-import { copyGithubImage } from "./copy.mjs";
 import { formats } from "./formats.mjs";
 import { MAX_BYTES } from "./inspect.mjs";
 import { imageDimensions } from "./metadata.mjs";
@@ -46,8 +45,8 @@ const downloadResultSchema = z.object({
   format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string(), ...imageDetailFields
 });
 const transformResultSchema = z.object({
-  ...saveResultFields, source_path: z.string(), original_bytes: z.number(),
-  converted_bytes: z.number(), reduction_ratio: z.number()
+  ...saveResultFields, source_path: z.string(), original_bytes: z.number().optional(),
+  converted_bytes: z.number().optional(), reduction_ratio: z.number().optional()
 });
 const resultContent = result => ({
   structuredContent: result,
@@ -110,7 +109,8 @@ export const transformSchema = z.strictObject({
   branch: z.string().optional().describe("Existing destination working branch; defaults to ref"),
   output_path: z.string().describe("Destination image path"),
   expected_blob_sha: expectedBlobSha,
-  ...conversionSchema.shape
+  ...conversionSchema.shape,
+  format: conversionSchema.shape.format.optional().describe("Omit for byte-preserving copy; required for conversion options")
 });
 
 export function makeServer(env) {
@@ -178,29 +178,9 @@ export function makeServer(env) {
     });
   }
   if (env.GITHUB_TOKEN) {
-    server.registerTool("copy_github_image", {
-      title: "Copy a GitHub image",
-      description: `Copy original image bytes between allowed repositories or branches without conversion or returning image content. Maximum ${transferLimit} MB. Create only by default; replace only with explicit expected_blob_sha.`,
-      inputSchema: z.strictObject({
-        repo: z.string().describe("Source repository (owner/name)"),
-        path: z.string().describe("Source image path"),
-        ref: z.string().describe("Source branch, tag or commit"),
-        destination_repo: z.string().optional().describe("Destination repository; defaults to source repository"),
-        branch: z.string().describe("Existing destination working branch"),
-        output_path: z.string().describe("Destination image path"),
-        expected_blob_sha: expectedBlobSha
-      }),
-      outputSchema: saveResultSchema,
-      annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false }
-    }, async input => {
-      try { return resultContent(await copyGithubImage(input, env)); }
-      catch (error) { return errorContent(error); }
-    });
-  }
-  if (env.GITHUB_TOKEN && env.IMAGES) {
     server.registerTool("transform_github_image", {
-      title: "Transform and save a GitHub image",
-      description: `Use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
+      title: "Copy or transform a GitHub image",
+      description: `Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
       inputSchema: transformSchema,
       outputSchema: transformResultSchema,
       annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false }
