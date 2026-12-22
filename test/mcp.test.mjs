@@ -12,8 +12,8 @@ const env = {
 };
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAV0lEQVR4nO2WwQoAIAhDXfT/v7wOdbagRkTbxYPgw4FDkAylinR6RNRegPOjuzXyDQwwYF81b5PzAwGyLHjfIgMMMOB+FuU5s6L3LTLgA8C4A92LLd+gAZ84C0Rr3iYoAAAAAElFTkSuQmCC", "base64");
 
-async function rpc(method, params) {
-  const response = await createMcpHandler(() => makeServer(env)).fetch(new Request("https://bridge.example.com/mcp", {
+async function rpc(method, params, serverEnv = env) {
+  const response = await createMcpHandler(() => makeServer(serverEnv)).fetch(new Request("https://bridge.example.com/mcp", {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-11-25" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
@@ -30,7 +30,10 @@ async function rpc(method, params) {
 
 test("MCP tools retain compatible schemas, image content, grants and errors", async t => {
   const tools = (await rpc("tools/list", {})).tools;
-  assert.deepEqual(tools.map(tool => tool.name).sort(), ["copy_github_image", "download_github_image", "import_github_image", "transform_github_image", "upload_github_image"]);
+  assert.deepEqual(tools.map(tool => tool.name).sort(), ["download_github_image", "import_github_image", "transform_github_image", "upload_github_image"]);
+  const withoutImages = (await rpc("tools/list", {}, { ...env, IMAGES: undefined })).tools;
+  assert.deepEqual(withoutImages.map(tool => tool.name).sort(), tools.map(tool => tool.name).sort());
+  assert.ok(!tools.find(tool => tool.name === "transform_github_image").inputSchema.required.includes("format"));
   assert.equal(tools.find(tool => tool.name === "download_github_image").outputSchema, undefined);
   assert.ok(tools.find(tool => tool.name === "upload_github_image").outputSchema);
   const input = { repo: "example-owner/images", path: "image.png", ref: "test/images" };
