@@ -165,3 +165,18 @@ test("direct PUT reports a known write deadline expiry as 504 without losing the
   assert.equal(res.status, 504);
   assert.equal((await res.json()).code, "GITHUB_WRITE_UNKNOWN");
 });
+
+test("direct PUT binds the commit message to its signed grant", async () => {
+  const commit_message = "Update image asset";
+  const grant = await prepareUpload({ ...destination, commit_message }, env, now);
+  const [payload, signature] = grant.upload_token.split(".");
+  const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  decoded.destination.commit_message = "Tampered";
+  const changed = { ...grant, upload_token: Buffer.from(JSON.stringify(decoded)).toString("base64url") + "." + signature };
+  assert.equal((await handleDirectUpload(request(changed), env, deps)).status, 401);
+  assert.equal((await handleDirectUpload(request(grant), env, { now: () => now, upload: async (_, options) => {
+    assert.equal(options.commit_message, commit_message);
+    return { commit_sha: "commit" };
+  } })).status, 200);
+  await assert.rejects(prepareUpload({ ...destination, commit_message: " " }, env, now), /Invalid commit message/);
+});
