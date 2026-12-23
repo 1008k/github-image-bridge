@@ -7,7 +7,7 @@ const API = "https://api.github.com";
 
 // MCP image content is base64 on the wire; this does not create a ChatGPT file ID.
 export function imageToMcpContent(image) {
-  if (image.format === "svg") throw new ImageBridgeError("SVG image content is not supported; use metadata_only=true");
+  if (image.format === "svg") throw new ImageBridgeError("SVG image content is not supported; use metadata_only=true", "UNSUPPORTED_FORMAT");
   let binary = "";
   for (let i = 0; i < image.bytes.length; i += 8192)
     binary += String.fromCharCode(...image.bytes.subarray(i, i + 8192));
