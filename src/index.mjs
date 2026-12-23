@@ -18,10 +18,12 @@ const fileSpec = z.strictObject({
   file_name: z.string().optional()
 });
 const expectedBlobSha = z.string().regex(/^[a-f0-9]{40}$/).optional().describe("Set only for an explicitly requested replacement: current Git blob SHA of the destination file on the destination branch, not SHA-256. Missing or mismatched files are rejected.");
+const commitMessage = z.string().min(1).max(500).optional().describe("Optional single-line Git commit message. Omit for the generated default. Never include credentials or signed URLs.");
 const destinationSchema = {
   repo: z.string().describe("Destination repository (owner/name)"),
   path: z.string().describe("Destination relative image path"),
   expected_blob_sha: expectedBlobSha,
+  commit_message: commitMessage,
   branch: z.string().describe("Existing destination working branch; main is not selected automatically")
 };
 const imageDetailFields = {
@@ -111,6 +113,7 @@ export const transformSchema = z.strictObject({
   output_path: z.string().optional().describe("Destination image path; required unless dry_run=true"),
   dry_run: z.boolean().optional().describe("Transform and return image and metadata without saving. Requires format; omit destination options."),
   expected_blob_sha: expectedBlobSha,
+  commit_message: commitMessage,
   ...conversionSchema.shape,
   format: conversionSchema.shape.format.optional().describe("Omit for byte-preserving copy; required for conversion options")
 });
