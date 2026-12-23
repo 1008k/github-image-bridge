@@ -66,3 +66,37 @@ test("MCP tools retain compatible schemas, image content, grants and errors", as
   assert.equal(failure.isError, true);
   assert.equal(JSON.parse(failure.content[0].text.split("\n").at(-1)).code, "EXT_MISMATCH");
 });
+
+test("MCP previews return image content without GitHub writes", async t => {
+  const webp = Uint8Array.from([82,73,70,70,8,0,0,0,87,69,66,80,86,80,56,32]);
+  const calls = [];
+  const serverEnv = { ...env, IMAGES: {
+    async info(stream) { const bytes = await new Response(stream).arrayBuffer(); return bytes.byteLength === png.length ? { width: 32, height: 32 } : { width: 16, height: 16 }; },
+    input() { return { transform(options) { calls.push(options); return this; }, async output(options) { calls.push(options); return { response: () => new Response(webp) }; } }; }
+  } };
+  const input = { repo: "example-owner/images", path: "image.png", ref: "test/images" };
+  let reads = 0;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(options.method ?? "GET", "GET");
+    assert.match(String(url), /\/contents\/image\.png\?/);
+    reads++;
+    return new Response(png);
+  });
+  const download = arguments_ => rpc("tools/call", { name: "download_github_image", arguments: arguments_ }, serverEnv);
+  const preview = await download({ ...input, preview_width: 16 });
+  assert.equal(preview.isError, undefined);
+  assert.equal(preview.structuredContent.size_bytes, png.length);
+  assert.deepEqual(preview.structuredContent.preview, { format: "webp", size_bytes: webp.length, width: 16, height: 16 });
+  assert.deepEqual(calls, [{ width: 16, fit: "scale-down" }, { format: "image/webp", anim: false }]);
+  assert.equal(preview.content[1].mimeType, "image/webp");
+  assert.deepEqual(Buffer.from(preview.content[1].data, "base64"), Buffer.from(webp));
+  assert.equal((await download({ ...input, preview_width: 16, metadata_only: true })).isError, true);
+  assert.equal(reads, 1);
+  const dry = await rpc("tools/call", { name: "transform_github_image", arguments: { ...input, format: "webp", dry_run: true } }, serverEnv);
+  assert.equal(dry.isError, undefined);
+  assert.equal(dry.structuredContent.dry_run, true);
+  assert.equal(dry.structuredContent.commit_sha, undefined);
+  assert.equal(dry.structuredContent.converted_bytes, webp.length);
+  assert.deepEqual(Buffer.from(dry.content[1].data, "base64"), Buffer.from(webp));
+  assert.equal(reads, 2);
+});
