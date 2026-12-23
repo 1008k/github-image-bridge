@@ -134,3 +134,20 @@ test("format省略時は無変換コピーを選択し、変換オプション�
   assert.equal(result.converted_bytes, undefined);
   assert.equal(writes, 1);
 });
+
+test("dry_run converts without writing and rejects destination options", async () => {
+  const { calls, env, deps } = setup();
+  const { output_path, ...source } = args;
+  const input = { ...source, dry_run: true };
+  for (const extra of [{ output_path }, { branch: "work" }, { destination_repo: args.repo }, { expected_blob_sha: "a".repeat(40) }, { format: undefined }, { repo: "other/images" }]) {
+    await assert.rejects(transformGithubImage({ ...input, ...extra }, env, deps));
+  }
+  await assert.rejects(transformGithubImage(input, { ...env, GITHUB_TOKEN: undefined }, deps), /PAT/);
+  assert.deepEqual(calls, []);
+  const result = await transformGithubImage(transformSchema.parse(input), env, deps);
+  assert.deepEqual(result.image.bytes, bytes);
+  assert.equal(result.metadata.dry_run, true);
+  assert.equal(result.metadata.original_bytes, 100);
+  assert.equal(result.metadata.converted_bytes, bytes.length);
+  assert.equal(calls.some(c => c[0] === "upload"), false);
+});
