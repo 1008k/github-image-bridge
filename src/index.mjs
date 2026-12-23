@@ -101,21 +101,26 @@ export const conversionSchema = z.strictObject({
   }).optional()
 });
 
-export const transformSchema = z.strictObject({
+const processFields = {
   repo: z.string().describe("Source repository (owner/name)"),
   destination_repo: z.string().optional().describe("Destination repository; defaults to source repository. Specify branch for cross-repository transfers."),
   path: z.string().describe("Source image path"),
   ref: z.string().describe("Source branch, tag or commit"),
   branch: z.string().optional().describe("Existing destination working branch; defaults to ref"),
   output_path: z.string().optional().describe("Destination image path; required unless dry_run=true"),
-  dry_run: z.boolean().optional().describe("Transform and return image and metadata without saving. Requires format; omit destination options."),
+  dry_run: z.boolean().optional().describe("Transform and return image and metadata without saving. Requires transform; omit destination options."),
   expected_blob_sha: expectedBlobSha,
-  commit_message: commitMessage,
+  commit_message: commitMessage
+};
+
+export const transformSchema = z.strictObject({
+  ...processFields,
   ...conversionSchema.shape,
   format: conversionSchema.shape.format.optional().describe("Omit for byte-preserving copy; required for conversion options")
 });
 
-const processSchema = transformSchema.omit(Object.fromEntries(Object.keys(conversionSchema.shape).map(key => [key, true]))).extend({
+const processSchema = z.strictObject({
+  ...processFields,
   transform: conversionSchema.optional().describe("Omit to copy original bytes; specify format and optional conversion settings to transform")
 });
 
