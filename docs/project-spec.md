@@ -27,6 +27,8 @@ AIクライアントとGitHub間の画像転送・基本的な最適化を、手
 - エラーは機密情報を含まないメッセージとコード、取得可能なHTTP status・通常ファイルと確認済みのblob SHAを返す。MCPは`isError`とテキスト中のJSON詳細、直接PUTは`error`フィールドを維持する。SHAは差し替えの承認ではない。
 - 保存成功HTTP statusの受信後に本文が読めない場合は成功とし、未取得のcommit/blob SHAは`null`とする。通信失敗・5xx・408などで保存結果不明なら`GITHUB_WRITE_UNKNOWN`を返し、再試行前に保存先を確認する。直接PUTの操作エラーは競合409、サイズ413、上流障害502、判別可能なタイムアウト504、入力不正400。
 
+- `preview_width`（1〜2048px）は縮小のみのWebP静止画を返し、元画像のメタデータと`preview`を分離する。`metadata_only=true`との併用は拒否する。`dry_run=true`は`format`必須、保存先指定不可とし、変換結果の画像・容量・圧縮率を返す。どちらもGitHubへの書き込みや中間保存は行わず、Images Bindingと通常の変換利用枠を使用する。SVGは対象外。
+
 ## 3. セキュリティ・制約
 
 - Workers + KV + Images + Fine-grained PAT。設定の正本は`cloudflare.config.ts`、バンドル設定は`wrangler.config.ts`。4つの文字列設定はSecret Bindingとして外部管理する。
