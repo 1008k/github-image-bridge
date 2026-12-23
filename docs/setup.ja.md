@@ -158,7 +158,7 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
 
 `format` とすべての変換オプションを省略すると元バイト列を保持してコピーします（最大5MB、Images Binding不要）。別リポジトリへの保存は `destination_repo` と `branch` を指定します。同一リポジトリでは `branch` の既定値は `ref` です。取得元・保存先ともにOwner制限とPAT権限が適用されます。
 
-変換にはImages BindingとContents: Read and writeのPATが必要です。追加・取り込み時も `transform` を指定できます。例：`{"format":"webp","width":1200,"quality":85}`。最終画像だけを保存し、変換失敗時は書き込みません。変換出力はWebP、AVIF、JPEG、PNG、GIF。通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS（最大5MB）、変換入力は最大20MB、出力は5MBです。拡張子と実形式は一致させます（APNGは.pngも可）。
+変換にはImages BindingとContents: Read and writeのPATが必要です。追加・取り込み時も `transform` を指定できます。例：`{"format":"webp","width":1200,"quality":85}`。最終画像だけを保存し、変換失敗時は書き込みません。変換出力はWebP、AVIF、JPEG、PNG、GIF。通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS、SVG（最大5MB）、変換入力は最大20MB、出力は5MBです。拡張子と実形式は一致させます（APNGは.pngも可）。
 
 ### 既存画像の差し替え
 
@@ -203,3 +203,5 @@ npm run check
 バージョン更新をマージし、公開するタイミングでmainの [Release](https://github.com/1008k/github-image-bridge/actions/workflows/release.yml) Workflowを手動実行します。バージョン入力は不要です。テスト・ビルド・リリースノートの生成・成果物付きReleaseの公開・最新Releaseの `dist` への反映を行います。
 
 失敗時は同じコミットを使用するため、元のWorkflow runを再実行します。公開済み成果物とタグは上書きしません。未公開のドラフトの成果物に不整合がある場合は、状態を確認してそのドラフトだけを削除し（タグは保持）、再実行します。
+
+SVGは元バイト列を保持した追加・取り込み・コピーとメタデータ取得に対応します。先頭8KiB以内の開始要素と名前空間による形式識別のみを行い、XMLの完全性や無害性は保証しません。信頼できるSVGを使用してください。変換・画像表示・寸法取得は対象外です。
