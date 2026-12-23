@@ -61,6 +61,7 @@ Save images to an existing working branch. These examples assume `feature/design
 | Article cover and social preview images | "Create a cover image for this article, convert it to a 1200×630 WebP, and replace `articles/example-eyecatch.webp`." |
 | Review existing images | "Retrieve `assets/logo.png` from `your-name/example` and check how it looks." |
 | Prepare transparent assets | "Remove the background from `assets/product.jpg` and save a transparent PNG as `assets/product.png`." |
+| Reuse brand assets | "Copy `assets/logo.png` to `your-name/another-project` on branch `feature/design`." |
 | Import an image from the web | "Save the image at this URL to `assets/reference.png`." |
 
 Specify the repository, working branch and image paths you want to use. See [tool usage](docs/setup.md#tools) for URL import requirements and the [Cloudflare Images transformation options](https://developers.cloudflare.com/images/optimization/features/) for image processing options.
@@ -140,7 +141,7 @@ Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare C
 | `upload_github_image` | Save an attachment or local binary file, optionally converted |
 | `import_github_image` | Add from HTTPS URL, optionally converted |
 | `download_github_image` | Retrieve an image or metadata |
-| `transform_github_image` | Transform a repository image, optionally across branches |
+| `transform_github_image` | Copy or transform a repository image, including across repositories |
 
 When you explicitly request a replacement, your AI assistant can retrieve the destination file's current Git blob SHA and pass it as `expected_blob_sha`.
 
