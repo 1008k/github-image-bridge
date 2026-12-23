@@ -33,8 +33,10 @@ AIクライアントとGitHub間の画像転送・基本的な最適化を、手
 - `GITHUB_ALLOWED_OWNERS`でOwnerを限定する（公開リポジトリはPAT選択範囲外でも取得可能なため）。PATは必要なリポジトリ・Contents権限に限定する。
 - OAuth Providerで`mcp:access`を認可し、接続キーは空白を除く印字可能ASCII32〜256文字、256bit相当の乱数を推奨する。設定不足・旧スコープ・旧認可バージョン・キー変更前のトークンは拒否する。独立したOAuth KVとRate Limiting Bindingを使用し、認可画面の日英対応・誤入力時の同意トランザクション更新・試行制限を維持する。
 - URL入力は信頼できるHTTPSのみ。内部・ローカルホスト名、IPリテラル、認証情報付きURL、特殊ポート、リダイレクトを拒否する。DNS解決先のIPは検証しない（認証済み個人利用の前提）。未確認URLの自動取得は禁止。追加認証ヘッダー・GitHub PATはURL取得に送信しない。
-- 通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS、最大5,000,000バイト。拡張子と形式を照合する（APNGは.apng/.png、JPEGは.jpg/.jpeg）。変換入力20,000,000バイト、出力5,000,000バイト。出力形式はWebP、AVIF、JPEG、PNG、GIF。対応入力・オプションの挙動・数値制約はCloudflare Imagesに準拠し、MCPは型・構造・出力形式を検証する。
+- 通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS、SVG、最大5,000,000バイト。拡張子と形式を照合する（APNGは.apng/.png、JPEGは.jpg/.jpeg）。変換入力20,000,000バイト、出力5,000,000バイト。出力形式はWebP、AVIF、JPEG、PNG、GIF。対応入力・オプションの挙動・数値制約はCloudflare Imagesに準拠し、MCPは型・構造・出力形式を検証する。
 - 認証情報・署名付きURLをログへ出さない。`main`指定はコードで禁止していないため、作業ブランチを明示する。
+
+- SVGはUTF-8の先頭8KiB以内にあるSVG開始要素と名前空間で識別し、元バイト列を保持する。完全なXML構文検証・無害化は行わない。信頼できるSVGのみ扱い、公開・埋め込み時は別途安全性を確認する。変換・Images Bindingによる寸法取得・MCP画像応答は対象外とし、取得時は`metadata_only=true`を使用する。
 
 ## 4. 対象外
 
