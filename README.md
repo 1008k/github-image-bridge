@@ -112,6 +112,8 @@ Connect using Streamable HTTP and OAuth. Clients can upload images via attachmen
 
 Availability depends on plan, region and account settings. AI-assisted deployment requires suitable CLI or GitHub and Cloudflare access, plus user authorization. Versions in the table identify the first verified release; see [release notes](https://github.com/1008k/github-image-bridge/releases).
 
+The following compatibility results were recorded with v1; v2 client verification is pending.
+
 Claude: public/private imports, retrieval and display (~500 KB), transformations, SHA-guarded replacement and cross-branch saves verified. Images over 2 MB untested; PUT authorization succeeded but DNS resolution failed in the tested environment.
 
 Gemini: connection, metadata, import, transformation and PUT authorization verified; actual PUT and image display remain unverified.
