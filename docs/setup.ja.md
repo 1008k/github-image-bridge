@@ -147,7 +147,7 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
   curl --disable --fail --request PUT --header @- --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
 ```
 
-保存先・変換・差し替え条件は署名で固定されます。厳密な一回限りではなく、通常の競合確認を適用します。期限切れなら再発行します。非公開GitHubのraw URLは取得できない場合があります。URL取り込みにはPATを送らないため、リポジトリ内の画像変換を利用してください。
+保存先・変換・コミットメッセージ・差し替え条件は署名で固定されます。厳密な一回限りではなく、通常の競合確認を適用します。期限切れなら再発行します。非公開GitHubのraw URLは取得できない場合があります。URL取り込みにはPATを送らないため、`process_github_image` を利用してください。
 
 ### GitHub画像取得
 
