@@ -28,7 +28,7 @@ export async function transformGithubImage({ repo, path, ref, destination_repo =
   if (sameRepo && ref === branch && path === output_path && expected_blob_sha === undefined) throw new ImageBridgeError("Source and destination paths must be different");
   if (!conversionFormats.includes(format)) throw new ImageBridgeError("Unsupported output format");
   const token = githubToken(env);
-  const source = await download({ repo, path, ref }, env, { maxBytes: MAX_CONVERSION_INPUT_BYTES, requireRegularFile: true });
+  const source = await download({ repo, path, ref }, env, { maxBytes: MAX_CONVERSION_INPUT_BYTES });
   const converted = await convertImage(source, { format, quality, anim, ...transformOptions }, env);
   const [result, dimensions] = await Promise.all([
     upload(converted, { repo: destination_repo, path: output_path, branch, allowedOwners, token, expected_blob_sha }),
