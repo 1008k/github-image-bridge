@@ -42,6 +42,7 @@ export function conversionStats(source, converted) {
 }
 
 export async function convertImage(source, { format, quality, anim, ...transformOptions }, env) {
+  if (source.format === "svg") throw new ImageBridgeError("SVG transformation is not supported; copy without conversion instead");
   if (!env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
   if (!conversionFormats.includes(format)) throw new ImageBridgeError("Unsupported output format");
   const transform = Object.fromEntries(Object.entries(transformOptions).filter(([, value]) => value !== undefined));
