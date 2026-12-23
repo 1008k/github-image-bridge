@@ -19,7 +19,8 @@ export function validateImageLocation({ path, repo, allowedOwners = "" }) {
     throw new ImageBridgeError("Invalid image path");
 }
 
-export function validateDestination(image, { path, repo, branch, allowedOwners = "", expected_blob_sha, commit_message }) {\u000a  if (commit_message !== undefined && (typeof commit_message !== "string" || !commit_message.trim() || commit_message.length > 500 || /[\u0000-\u001f\u007f]/.test(commit_message))) throw new ImageBridgeError("Invalid commit message: use 1–500 characters on one line");
+export function validateDestination(image, { path, repo, branch, allowedOwners = "", expected_blob_sha, commit_message }) {
+  if (commit_message !== undefined && (typeof commit_message !== "string" || !commit_message.trim() || commit_message.length > 500 || /[\u0000-\u001f\u007f]/.test(commit_message))) throw new ImageBridgeError("Invalid commit message: use 1–500 characters on one line");
   if (expected_blob_sha !== undefined && (typeof expected_blob_sha !== "string" || !/^[a-f0-9]{40}$/.test(expected_blob_sha))) throw new ImageBridgeError("Invalid expected blob SHA", "INVALID_BLOB_SHA");
   validateImageLocation({ path, repo, allowedOwners });
   if (typeof branch !== "string" || !branch || branch.length > 200 || branch.startsWith("/") || branch.endsWith("/") || branch.includes("..") || branch.includes("//") || branch.includes("@{") || !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(branch)) throw new ImageBridgeError("Invalid GitHub branch or ref");
