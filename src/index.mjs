@@ -118,79 +118,73 @@ export const transformSchema = z.strictObject({
 export function makeServer(env) {
   const server = new McpServer({ name: pkg.name, version: pkg.version });
   if (!env.GITHUB_TOKEN) return server;
-  {
-    const conversionInput = env.IMAGES ? { transform: conversionSchema.optional().describe("Optional conversion before saving. Only the final image is committed; input limit 20 MB, output limit 5 MB.") } : {};
-    const description = `Add an image (${supportedFormats}) to an existing branch in an allowed GitHub repository. Maximum ${transferLimit} MB without conversion. SVG supports transfer only. Create only by default; replace only with explicit expected_blob_sha.${env.IMAGES ? " Optionally transform raster images before saving to avoid intermediate commits." : ""}`;
-    const annotations = { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false };
-    server.registerTool("upload_github_image", {
-      title: "Upload an image to GitHub",
-      description: `${description} Provide either a client attachment via openai/fileParams or a trusted direct HTTPS image URL without redirects or extra authentication. For private repository images use process_github_image. If neither file nor url is provided, obtain a short-lived upload URL and bearer token, then PUT the raw image bytes with Authorization: Bearer <upload_token>. Do not expose the token in chat or logs. The image is saved only after the PUT succeeds.`,
-      inputSchema: z.strictObject({ file: fileSpec.optional(), url: z.string().optional().describe("Trusted direct HTTPS image URL; mutually exclusive with file"), ...destinationSchema, ...conversionInput }),
-      outputSchema: uploadResultSchema,
-      annotations,
-      _meta: { "openai/fileParams": ["file"] }
-    }, async ({ file, url, ...destination }) => {
-      try {
-        if (file !== undefined && url !== undefined) throw new ImageBridgeError("Specify either file or url, not both");
-        if (file === undefined && url === undefined) return resultContent(await prepareUpload(destination, env));
-        if (file !== undefined && !file.file_id.trim()) throw new ImageBridgeError("Missing file_id");
-        return resultContent(await uploadGithubImage({ ...destination, url: file?.download_url ?? url }, env));
-      } catch (error) {
-        return errorContent(error);
+  const conversionInput = env.IMAGES ? { transform: conversionSchema.optional().describe("Optional conversion before saving. Only the final image is committed; input limit 20 MB, output limit 5 MB.") } : {};
+  const description = `Add an image (${supportedFormats}) to an existing branch in an allowed GitHub repository. Maximum ${transferLimit} MB without conversion. SVG supports transfer only. Create only by default; replace only with explicit expected_blob_sha.${env.IMAGES ? " Optionally transform raster images before saving to avoid intermediate commits." : ""}`;
+  const annotations = { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false };
+  server.registerTool("upload_github_image", {
+    title: "Upload an image to GitHub",
+    description: `${description} Provide either a client attachment via openai/fileParams or a trusted direct HTTPS image URL without redirects or extra authentication. For GitHub repository images use process_github_image. Never invent URLs or expose signed URLs. If neither file nor url is provided, obtain a short-lived upload URL and bearer token, then PUT the raw image bytes with Authorization: Bearer <upload_token>. Do not expose the token in chat or logs. The image is saved only after the PUT succeeds.`,
+    inputSchema: z.strictObject({ file: fileSpec.optional(), url: z.string().optional().describe("Trusted direct HTTPS image URL; mutually exclusive with file"), ...destinationSchema, ...conversionInput }),
+    outputSchema: uploadResultSchema,
+    annotations,
+    _meta: { "openai/fileParams": ["file"] }
+  }, async ({ file, url, ...destination }) => {
+    try {
+      if (file !== undefined && url !== undefined) throw new ImageBridgeError("Specify either file or url, not both");
+      if (file === undefined && url === undefined) return resultContent(await prepareUpload(destination, env));
+      if (file !== undefined && !file.file_id.trim()) throw new ImageBridgeError("Missing file_id");
+      return resultContent(await uploadGithubImage({ ...destination, url: file?.download_url ?? url }, env));
+    } catch (error) {
+      return errorContent(error);
+    }
+  });
+  server.registerTool("download_github_image", {
+    title: "Download a GitHub image",
+    description: `Retrieve an image from an allowed GitHub repository. Set metadata_only=true to verify size, format, Git blob SHA and SHA-256 without returning image content. Set preview_width to request a reduced-size visual preview instead of original image content. SVG requires metadata_only=true. Supported formats: ${supportedFormats}. Maximum ${transferLimit} MB.`,
+    inputSchema: z.strictObject({
+      repo: z.string().describe("Source repository (owner/name)"),
+      path: z.string().describe("Image path within the repository"),
+      ref: z.string().optional().describe("Branch, tag or commit; defaults to the default branch"),
+      metadata_only: z.boolean().optional().describe("Return metadata only, without image bytes; use for verification instead of visual review"),
+      preview_width: z.number().int().min(1).max(2048).optional().describe("Maximum preview width in pixels; no upscaling. Requires Images Binding and cannot be combined with metadata_only.")
+    }),
+    // Keep multimodal content visible to clients that project schema-defined outputs.
+    // Validate metadata internally instead of advertising an output schema.
+    annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true }
+  }, async ({ repo, path, ref, metadata_only = false, preview_width }) => {
+    try {
+      if (preview_width !== undefined && metadata_only) throw new ImageBridgeError("preview_width cannot be combined with metadata_only");
+      if (preview_width !== undefined && !env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
+      const image = await downloadGithubImage({ repo, path, ref }, env, { includeFileUrl: true });
+      const [metadata, dimensions] = await Promise.all([imageMetadata(image), imageDimensions(image, env)]);
+      const preview = preview_width === undefined ? undefined : await convertImage(image, { format: "webp", width: preview_width, fit: "scale-down", anim: false }, env);
+      const previewMetadata = preview ? { format: preview.format, size_bytes: preview.size_bytes, ...await imageDimensions(preview, env) } : undefined;
+      const result = resultContent(downloadResultSchema.parse({ repo, path, ref: ref ?? null, ...(image.github_url ? { github_url: image.github_url } : {}), ...metadata, ...dimensions, ...(previewMetadata ? { preview: previewMetadata } : {}) }));
+      if (!metadata_only) result.content.push(imageToMcpContent(preview ? { ...preview, mime_type: formats[preview.format] } : image));
+      return result;
+    } catch (error) {
+      return errorContent(error);
+    }
+  });
+  server.registerTool("process_github_image", {
+    title: "Copy or transform a GitHub image",
+    description: `SVG supports copying only. Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to convert or edit with Cloudflare Images. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Set dry_run=true to preview a conversion without saving. Create only by default; replace only with explicit expected_blob_sha. Other options use Cloudflare defaults.`,
+    inputSchema: transformSchema,
+    // Do not advertise an output schema: clients must retain multimodal preview content.
+    annotations
+  }, async (input) => {
+    try {
+      if (!input.dry_run && input.output_path === undefined) throw new ImageBridgeError("Destination image path is required");
+      const result = await transformGithubImage(input, env);
+      if (input.dry_run) {
+        const response = resultContent(result.metadata);
+        response.content.push(imageToMcpContent({ ...result.image, mime_type: formats[result.image.format] }));
+        return response;
       }
-    });
-  }
-  {
-    server.registerTool("download_github_image", {
-      title: "Download a GitHub image",
-      description: `Retrieve an image from an allowed GitHub repository. Set metadata_only=true to verify size, format, Git blob SHA and SHA-256 without returning image content. Set preview_width to request a reduced-size visual preview instead of original image content. SVG requires metadata_only=true. Supported formats: ${supportedFormats}. Maximum ${transferLimit} MB.`,
-      inputSchema: z.strictObject({
-        repo: z.string().describe("Source repository (owner/name)"),
-        path: z.string().describe("Image path within the repository"),
-        ref: z.string().optional().describe("Branch, tag or commit; defaults to the default branch"),
-        metadata_only: z.boolean().optional().describe("Return metadata only, without image bytes; use for verification instead of visual review"),
-        preview_width: z.number().int().min(1).max(2048).optional().describe("Maximum preview width in pixels; no upscaling. Requires Images Binding and cannot be combined with metadata_only.")
-      }),
-      // Keep multimodal content visible to clients that project schema-defined outputs.
-      // Validate metadata internally instead of advertising an output schema.
-      annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true }
-    }, async ({ repo, path, ref, metadata_only = false, preview_width }) => {
-      try {
-        if (preview_width !== undefined && metadata_only) throw new ImageBridgeError("preview_width cannot be combined with metadata_only");
-        if (preview_width !== undefined && !env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
-        const image = await downloadGithubImage({ repo, path, ref }, env, { includeFileUrl: true });
-        const [metadata, dimensions] = await Promise.all([imageMetadata(image), imageDimensions(image, env)]);
-        const preview = preview_width === undefined ? undefined : await convertImage(image, { format: "webp", width: preview_width, fit: "scale-down", anim: false }, env);
-        const previewMetadata = preview ? { format: preview.format, size_bytes: preview.size_bytes, ...await imageDimensions(preview, env) } : undefined;
-        const result = resultContent(downloadResultSchema.parse({ repo, path, ref: ref ?? null, ...(image.github_url ? { github_url: image.github_url } : {}), ...metadata, ...dimensions, ...(previewMetadata ? { preview: previewMetadata } : {}) }));
-        if (!metadata_only) result.content.push(imageToMcpContent(preview ? { ...preview, mime_type: formats[preview.format] } : image));
-        return result;
-      } catch (error) {
-        return errorContent(error);
-      }
-    });
-  }
-  {
-    server.registerTool("process_github_image", {
-      title: "Copy or transform a GitHub image",
-      description: `SVG supports copying only. Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Set dry_run=true to preview a conversion without saving. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
-      inputSchema: transformSchema,
-      // Do not advertise an output schema: clients must retain multimodal preview content.
-      annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false }
-    }, async (input) => {
-      try {
-        if (!input.dry_run && input.output_path === undefined) throw new ImageBridgeError("Destination image path is required");
-        const result = await transformGithubImage(input, env);
-        if (input.dry_run) {
-          const response = resultContent(result.metadata);
-          response.content.push(imageToMcpContent({ ...result.image, mime_type: formats[result.image.format] }));
-          return response;
-        }
-        return resultContent(processResultSchema.parse(result));
-      } catch (error) {
-        return errorContent(error);
-      }
-    });
-  }
+      return resultContent(processResultSchema.parse(result));
+    } catch (error) {
+      return errorContent(error);
+    }
+  });
   return server;
 }
