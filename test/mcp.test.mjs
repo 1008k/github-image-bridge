@@ -33,7 +33,10 @@ test("MCP tools retain compatible schemas, image content, grants and errors", as
   assert.deepEqual(tools.map(tool => tool.name).sort(), ["download_github_image", "process_github_image", "upload_github_image"]);
   const withoutImages = (await rpc("tools/list", {}, { ...env, IMAGES: undefined })).tools;
   assert.deepEqual(withoutImages.map(tool => tool.name).sort(), tools.map(tool => tool.name).sort());
-  assert.ok(!tools.find(tool => tool.name === "process_github_image").inputSchema.required.includes("format"));
+  const processInput = tools.find(tool => tool.name === "process_github_image").inputSchema;
+  assert.ok(!processInput.required.includes("transform"));
+  assert.equal(processInput.properties.format, undefined);
+  assert.deepEqual(processInput.properties.transform.required, ["format"]);
   assert.equal(tools.find(tool => tool.name === "download_github_image").outputSchema, undefined);
   assert.ok(tools.find(tool => tool.name === "upload_github_image").outputSchema);
   const input = { repo: "example-owner/images", path: "image.png", ref: "test/images" };
@@ -92,7 +95,7 @@ test("MCP previews return image content without GitHub writes", async t => {
   assert.deepEqual(Buffer.from(preview.content[1].data, "base64"), Buffer.from(webp));
   assert.equal((await download({ ...input, preview_width: 16, metadata_only: true })).isError, true);
   assert.equal(reads, 1);
-  const dry = await rpc("tools/call", { name: "process_github_image", arguments: { ...input, format: "webp", dry_run: true } }, serverEnv);
+  const dry = await rpc("tools/call", { name: "process_github_image", arguments: { ...input, transform: { format: "webp" }, dry_run: true } }, serverEnv);
   assert.equal(dry.isError, undefined);
   assert.equal(dry.structuredContent.dry_run, true);
   assert.equal(dry.structuredContent.commit_sha, undefined);
