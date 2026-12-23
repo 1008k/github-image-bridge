@@ -140,8 +140,8 @@ Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare C
 | --- | --- |
 | `upload_github_image` | Save an attachment or local binary file, optionally converted |
 | `import_github_image` | Add from HTTPS URL, optionally converted |
-| `download_github_image` | Retrieve an image or metadata |
-| `transform_github_image` | Copy or transform a repository image, including across repositories |
+| `download_github_image` | Retrieve an image, reduced preview or metadata |
+| `transform_github_image` | Copy or transform a repository image, including across repositories; preview a conversion without saving |
 
 When you explicitly request a replacement, your AI assistant can retrieve the destination file's current Git blob SHA and pass it as `expected_blob_sha`.
 
