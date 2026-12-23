@@ -108,7 +108,8 @@ export const transformSchema = z.strictObject({
   path: z.string().describe("Source image path"),
   ref: z.string().describe("Source branch, tag or commit"),
   branch: z.string().optional().describe("Existing destination working branch; defaults to ref"),
-  output_path: z.string().describe("Destination image path"),
+  output_path: z.string().optional().describe("Destination image path; required unless dry_run=true"),
+  dry_run: z.boolean().optional().describe("Transform and return image and metadata without saving. Requires format; omit destination options."),
   expected_blob_sha: expectedBlobSha,
   ...conversionSchema.shape,
   format: conversionSchema.shape.format.optional().describe("Omit for byte-preserving copy; required for conversion options")
@@ -186,14 +187,20 @@ export function makeServer(env) {
   if (env.GITHUB_TOKEN) {
     server.registerTool("transform_github_image", {
       title: "Copy or transform a GitHub image",
-      description: `SVG supports copying only. Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
+      description: `SVG supports copying only. Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Set dry_run=true to preview a conversion without saving. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
       inputSchema: transformSchema,
-      outputSchema: transformResultSchema,
+      // Do not advertise an output schema: clients must retain multimodal preview content.
       annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false }
     }, async (input) => {
       try {
+        if (!input.dry_run && input.output_path === undefined) throw new ImageBridgeError("Destination image path is required");
         const result = await transformGithubImage(input, env);
-        return resultContent(result);
+        if (input.dry_run) {
+          const response = resultContent(result.metadata);
+          response.content.push(imageToMcpContent({ ...result.image, mime_type: formats[result.image.format] }));
+          return response;
+        }
+        return resultContent(transformResultSchema.parse(result));
       } catch (error) {
         return errorContent(error);
       }
