@@ -19,7 +19,7 @@ export function validateImageLocation({ path, repo, allowedOwners = "" }) {
     throw new ImageBridgeError("Invalid image path");
 }
 
-export function validateDestination(image, { path, repo, branch, allowedOwners = "", expected_blob_sha }) {
+export function validateDestination(image, { path, repo, branch, allowedOwners = "", expected_blob_sha, commit_message }) {\u000a  if (commit_message !== undefined && (typeof commit_message !== "string" || !commit_message.trim() || commit_message.length > 500 || /[\u0000-\u001f\u007f]/.test(commit_message))) throw new ImageBridgeError("Invalid commit message: use 1–500 characters on one line");
   if (expected_blob_sha !== undefined && (typeof expected_blob_sha !== "string" || !/^[a-f0-9]{40}$/.test(expected_blob_sha))) throw new ImageBridgeError("Invalid expected blob SHA", "INVALID_BLOB_SHA");
   validateImageLocation({ path, repo, allowedOwners });
   if (typeof branch !== "string" || !branch || branch.length > 200 || branch.startsWith("/") || branch.endsWith("/") || branch.includes("..") || branch.includes("//") || branch.includes("@{") || !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(branch)) throw new ImageBridgeError("Invalid GitHub branch or ref");
@@ -68,9 +68,9 @@ async function verifiedConflictSha(existing, branchCheck, context) {
   }
 }
 
-export async function uploadImageToGitHub(image, { path, repo, branch, allowedOwners = "", token, expected_blob_sha, fetchImpl = fetch }) {
+export async function uploadImageToGitHub(image, { path, repo, branch, allowedOwners = "", token, expected_blob_sha, commit_message, fetchImpl = fetch }) {
   if (!token) throw new ImageBridgeError("GitHub token is not configured");
-  validateDestination(image, { path, repo, branch, allowedOwners, expected_blob_sha });
+  validateDestination(image, { path, repo, branch, allowedOwners, expected_blob_sha, commit_message });
   const url = `${API}/repos/${repo}/contents/${encodePath(path)}`;
   const headers = {
     "authorization": `Bearer ${token}`,
@@ -107,7 +107,7 @@ export async function uploadImageToGitHub(image, { path, repo, branch, allowedOw
   let binary = "";
   for (let i = 0; i < image.bytes.length; i += 8192) binary += String.fromCharCode(...image.bytes.subarray(i, i + 8192));
   const body = JSON.stringify({
-    message: `${expected_blob_sha === undefined ? "Add" : "Replace"} image: ${path}`,
+    message: commit_message ?? `${expected_blob_sha === undefined ? "Add" : "Replace"} image: ${path}`,
     content: btoa(binary),
     branch,
     ...(expected_blob_sha === undefined ? {} : { sha: expected_blob_sha })
