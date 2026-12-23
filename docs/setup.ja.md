@@ -164,6 +164,8 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
 
 目視確認には `preview_width`（1〜2048px）を指定すると、拡大せず縮小したWebP静止画を返します。元画像のメタデータを保持し、プレビュー情報は `preview` に分離します。`metadata_only` との併用はできません。変換結果の確認には `dry_run: true` と `format` を指定し、`output_path` を含む保存先指定を省略します。どちらもImages Bindingの変換利用枠を消費しますが、GitHubへの書き込みは行いません。SVGは対象外です。
 
+保存系ツールでは任意の `commit_message`（1行、最大500 UTF-16コード単位）を指定できます。省略時は自動生成します。認証情報や署名付きURLは含めないでください。直接PUTでは署名対象となり、dry_runでは指定できません。
+
 書き込み先は既存ブランチ、既定は新規追加です。明示的な差し替え依頼がある場合だけ、保存先のパス・ブランチを指定した `download_github_image` の `metadata_only: true` またはGitHubのメタデータで現在の `blob_sha`（SHA-256ではない）を取得し、 `expected_blob_sha` に指定します。削除は不要です。未作成・競合・通常ファイル以外は拒否します。SHAを更新して自動再試行しないでください。
 
 結果はMCPのテキスト・structuredContentまたは直接PUTのJSONで返します。ハッシュに加え、取得可能な場合は `width`・`height`（ピクセル）と `github_url` を返します。保存URLはコミットに固定し、取得できない場合は保存先ブランチを指します。透過情報は返しません。非公開画像にはGitHub権限が必要です。変換結果には元・変換後の容量と削減率を含みます。
