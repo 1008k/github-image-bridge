@@ -1,6 +1,6 @@
 export const formats = {
   png: "image/png", webp: "image/webp", jpeg: "image/jpeg", gif: "image/gif",
-  avif: "image/avif", apng: "image/apng", ico: "image/vnd.microsoft.icon", icns: "image/icns"
+  avif: "image/avif", apng: "image/apng", ico: "image/vnd.microsoft.icon", icns: "image/icns", svg: "image/svg+xml"
 };
 export const extensions = new Map(Object.keys(formats).map(format => [format, format]));
 extensions.set("jpg", "jpeg");
@@ -37,5 +37,10 @@ export function detectFormat(data) {
       }
     }
   }
+  // Identify SVG by its root opening tag, not by validating the entire XML document.
+  // Limit inspection to 8 KiB; unusually long XML prologs are unsupported.
+  const prefix = new TextDecoder().decode(data.subarray(0, 8192));
+  const root = prefix.match(/^\s*(?:<\?xml\s[^?]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg(?=[\s/>])((?:"[^"]*"|'[^']*'|[^"'<>])*)>/);
+  if (root && /(?:^|\s)xmlns\s*=\s*(?:"http:\/\/www\.w3\.org\/2000\/svg"|'http:\/\/www\.w3\.org\/2000\/svg')(?=\s|\/|$)/.test(root[1])) return "svg";
   return null;
 }
