@@ -104,11 +104,11 @@ Connect using Streamable HTTP and OAuth. Clients can upload images via attachmen
 
 | AI client | Custom remote MCP | AI-assisted deployment | Image Bridge verification |
 | --- | --- | --- | --- |
-| [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | Supported | Verified | All four tools (since v1.0.0) |
-| Muse | Supported | Verified | All four tools (since v1.0.0) |
+| [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | Supported | Verified | All four v1 tools (since v1.0.0) |
+| Muse | Supported | Verified | All four v1 tools (since v1.0.0) |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Supported | Not tested | Three tools verified (direct PUT unavailable in tested environment) |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | Supported with availability restrictions | Not tested | Partially verified (direct upload and image display not verified) |
-| [Grok](https://docs.grok.com/grok/connectors) | Supported | Unavailable (no Cloudflare access in tested setup) | All four tools (since v1.2.0) |
+| [Grok](https://docs.grok.com/grok/connectors) | Supported | Unavailable (no Cloudflare access in tested setup) | All four v1 tools (since v1.2.0) |
 
 Availability depends on plan, region and account settings. AI-assisted deployment requires suitable CLI or GitHub and Cloudflare access, plus user authorization. Versions in the table identify the first verified release; see [release notes](https://github.com/1008k/github-image-bridge/releases).
 
@@ -138,10 +138,9 @@ Follow the [setup guide](docs/setup.md) to deploy with the official Cloudflare C
 
 | MCP tool | Operation |
 | --- | --- |
-| `upload_github_image` | Save an attachment or local binary file, optionally converted |
-| `import_github_image` | Add from HTTPS URL, optionally converted |
+| `upload_github_image` | Save from an attachment, HTTPS URL or direct PUT, optionally converted |
 | `download_github_image` | Retrieve an image, reduced preview or metadata |
-| `transform_github_image` | Copy or transform a repository image, including across repositories; preview a conversion without saving |
+| `process_github_image` | Copy or transform a repository image, including across repositories; preview a conversion without saving |
 
 When you explicitly request a replacement, your AI assistant can retrieve the destination file's current Git blob SHA and pass it as `expected_blob_sha`.
 
