@@ -1,5 +1,5 @@
 import { ImageBridgeError } from "./errors.mjs";
-import { downloadGithubImage, imageMetadata } from "./download.mjs";
+import { downloadGithubImage } from "./download.mjs";
 import { validateDestination, githubToken, uploadImageToGitHub } from "./github.mjs";
 import { imageDimensions } from "./metadata.mjs";
 
@@ -13,11 +13,11 @@ export async function copyGithubImage({ repo, path, ref, destination_repo = repo
   if (repo.toLowerCase() === destination_repo.toLowerCase() && ref === branch && path === output_path)
     throw new ImageBridgeError("Source and destination paths must be different");
   const token = githubToken(env);
-  const source = await download({ repo, path, ref }, env, { requireRegularFile: true });
+  const source = await download({ repo, path, ref }, env);
   validateDestination(source, destination);
-  const metadata = await imageMetadata(source);
+  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", source.bytes)), b => b.toString(16).padStart(2, "0")).join("");
   const [result, dimensions] = await Promise.all([
-    upload({ ...source, ...metadata }, { ...destination, token }),
+    upload({ ...source, sha256 }, { ...destination, token }),
     imageDimensions(source, env)
   ]);
   return { ...result, ...dimensions };
