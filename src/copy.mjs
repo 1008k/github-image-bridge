@@ -3,12 +3,12 @@ import { downloadGithubImage } from "./download.mjs";
 import { validateDestination, githubToken, uploadImageToGitHub } from "./github.mjs";
 import { imageDimensions } from "./metadata.mjs";
 
-export async function copyGithubImage({ repo, path, ref, destination_repo = repo, branch, output_path, expected_blob_sha }, env, {
+export async function copyGithubImage({ repo, path, ref, destination_repo = repo, branch, output_path, expected_blob_sha, commit_message }, env, {
   download = downloadGithubImage, upload = uploadImageToGitHub
 } = {}) {
   const allowedOwners = env.GITHUB_ALLOWED_OWNERS || "";
   validateDestination(null, { repo, path, branch: ref, allowedOwners });
-  const destination = { repo: destination_repo, path: output_path, branch, allowedOwners, expected_blob_sha };
+  const destination = { repo: destination_repo, path: output_path, branch, allowedOwners, expected_blob_sha, commit_message };
   validateDestination(null, destination);
   if (repo.toLowerCase() === destination_repo.toLowerCase() && ref === branch && path === output_path)
     throw new ImageBridgeError("Source and destination paths must be different");
