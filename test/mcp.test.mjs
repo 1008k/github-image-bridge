@@ -30,10 +30,10 @@ async function rpc(method, params, serverEnv = env) {
 
 test("MCP tools retain compatible schemas, image content, grants and errors", async t => {
   const tools = (await rpc("tools/list", {})).tools;
-  assert.deepEqual(tools.map(tool => tool.name).sort(), ["download_github_image", "import_github_image", "transform_github_image", "upload_github_image"]);
+  assert.deepEqual(tools.map(tool => tool.name).sort(), ["download_github_image", "process_github_image", "upload_github_image"]);
   const withoutImages = (await rpc("tools/list", {}, { ...env, IMAGES: undefined })).tools;
   assert.deepEqual(withoutImages.map(tool => tool.name).sort(), tools.map(tool => tool.name).sort());
-  assert.ok(!tools.find(tool => tool.name === "transform_github_image").inputSchema.required.includes("format"));
+  assert.ok(!tools.find(tool => tool.name === "process_github_image").inputSchema.required.includes("format"));
   assert.equal(tools.find(tool => tool.name === "download_github_image").outputSchema, undefined);
   assert.ok(tools.find(tool => tool.name === "upload_github_image").outputSchema);
   const input = { repo: "example-owner/images", path: "image.png", ref: "test/images" };
@@ -62,7 +62,7 @@ test("MCP tools retain compatible schemas, image content, grants and errors", as
   assert.equal(grant.structuredContent.expires_in, 300);
   assert.equal(grant.structuredContent.github_url, undefined);
   assert.equal(grant.structuredContent.commit_sha, undefined);
-  const failure = await rpc("tools/call", { name: "import_github_image", arguments: { ...destination, path: "image.jpg", url: "https://example.test/image.png", transform: { format: "png" } } });
+  const failure = await rpc("tools/call", { name: "upload_github_image", arguments: { ...destination, path: "image.jpg", url: "https://example.test/image.png", transform: { format: "png" } } });
   assert.equal(failure.isError, true);
   assert.equal(JSON.parse(failure.content[0].text.split("\n").at(-1)).code, "EXT_MISMATCH");
 });
@@ -92,11 +92,17 @@ test("MCP previews return image content without GitHub writes", async t => {
   assert.deepEqual(Buffer.from(preview.content[1].data, "base64"), Buffer.from(webp));
   assert.equal((await download({ ...input, preview_width: 16, metadata_only: true })).isError, true);
   assert.equal(reads, 1);
-  const dry = await rpc("tools/call", { name: "transform_github_image", arguments: { ...input, format: "webp", dry_run: true } }, serverEnv);
+  const dry = await rpc("tools/call", { name: "process_github_image", arguments: { ...input, format: "webp", dry_run: true } }, serverEnv);
   assert.equal(dry.isError, undefined);
   assert.equal(dry.structuredContent.dry_run, true);
   assert.equal(dry.structuredContent.commit_sha, undefined);
   assert.equal(dry.structuredContent.converted_bytes, webp.length);
   assert.deepEqual(Buffer.from(dry.content[1].data, "base64"), Buffer.from(webp));
   assert.equal(reads, 2);
+});
+
+test("upload rejects simultaneous file and URL inputs", async () => {
+  const result = await rpc("tools/call", { name: "upload_github_image", arguments: { repo: "example-owner/images", branch: "test/images", path: "image.png", file: { file_id: "test", download_url: "https://example.test/image.png" }, url: "https://example.test/image.png" } });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /either file or url/);
 });
