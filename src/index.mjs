@@ -124,7 +124,7 @@ export function makeServer(env) {
       }
     };
     const conversionInput = env.IMAGES ? { transform: conversionSchema.optional().describe("Optional conversion before saving. Only the final image is committed; input limit 20 MB, output limit 5 MB.") } : {};
-    const description = `Add an image (${supportedFormats}) to an existing branch in an allowed GitHub repository. Maximum ${transferLimit} MB without conversion. Create only by default; replace only with explicit expected_blob_sha.${env.IMAGES ? " Optionally transform before saving to avoid intermediate commits." : ""}`;
+    const description = `Add an image (${supportedFormats}) to an existing branch in an allowed GitHub repository. Maximum ${transferLimit} MB without conversion. SVG supports transfer only. Create only by default; replace only with explicit expected_blob_sha.${env.IMAGES ? " Optionally transform raster images before saving to avoid intermediate commits. SVG supports transfer only." : ""}`;
     const annotations = { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false };
     server.registerTool("upload_github_image", {
       title: "Upload an image to GitHub",
