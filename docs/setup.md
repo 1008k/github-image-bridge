@@ -134,10 +134,9 @@ Use the MCP tool schemas for full arguments and [Cloudflare Images options](http
 
 | Tool | Basic arguments and behavior |
 | --- | --- |
-| `upload_github_image` | `repo, branch, path, file?`; attachment via `openai/fileParams` (`file_id`, `download_url`), or direct PUT grant without `file` |
-| `import_github_image` | `repo, branch, path, url`; trusted direct HTTPS URL, without redirects or additional authentication |
+| `upload_github_image` | `repo, branch, path`, optional `file` or `url`. Attachment via `openai/fileParams` (`file_id`, `download_url`); trusted direct HTTPS URL without redirects or additional authentication. Omit both for direct PUT; specifying both is rejected |
 | `download_github_image` | `repo, path, ref?, metadata_only?, preview_width?`; default branch if omitted; original image content unless metadata only or preview requested |
-| `transform_github_image` | `repo, path, ref, output_path`; optional `format`, `destination_repo`, `branch`; original preserved |
+| `process_github_image` | `repo, path, ref, output_path`; optional `format`, `destination_repo`, `branch`; original preserved |
 
 ### Upload
 
@@ -207,3 +206,7 @@ After merging the version update, run [Release](https://github.com/1008k/github-
 If it fails, rerun the original workflow run to use the same commit. Published assets and tags are not overwritten. If an incomplete draft has inconsistent assets, inspect and remove only that unpublished draft (keep its tag), then rerun.
 
 SVG supports byte-preserving upload, import and copy, and metadata-only download. Use trusted SVG files: only the opening tag and namespace within the first 8 KiB are checked, not XML integrity or safety. SVG conversion, visual download and dimensions are unsupported.
+
+## Migrating from v1 to v2
+
+Replace `import_github_image` with `upload_github_image` using the same arguments, and `transform_github_image` with `process_github_image`. Old tool names are not registered. The MCP URL and authentication settings remain unchanged. Refresh or reconnect if your client caches the old tool list.
