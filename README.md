@@ -13,6 +13,8 @@ Save AI-generated images, retrieve assets from public and private repositories, 
 
 [Get started](#cloudflare-setup) · [Example prompts](#example-prompts) · [Setup guide](docs/setup.md)
 
+[![1008k/github-image-bridge MCP server](https://glama.ai/mcp/servers/1008k/github-image-bridge/badges/score.svg)](https://glama.ai/mcp/servers/pldewls3ce)
+
 ## Automated image transfer
 
 ```mermaid
