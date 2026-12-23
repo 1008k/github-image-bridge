@@ -137,7 +137,7 @@ Use the MCP tool schemas for full arguments and [Cloudflare Images options](http
 | `upload_github_image` | `repo, branch, path, file?`; attachment via `openai/fileParams` (`file_id`, `download_url`), or direct PUT grant without `file` |
 | `import_github_image` | `repo, branch, path, url`; trusted direct HTTPS URL, without redirects or additional authentication |
 | `download_github_image` | `repo, path, ref?, metadata_only?`; default branch if omitted; original image content unless metadata only |
-| `transform_github_image` | `repo, path, ref, output_path, format`; optional destination `branch` (defaults to ref); original preserved |
+| `transform_github_image` | `repo, path, ref, output_path`; optional `format`, `destination_repo`, `branch`; original preserved |
 
 ### Upload
 
@@ -155,6 +155,8 @@ The signed grant fixes destination, transformation and replacement conditions. I
 Normal downloads return MCP image content, not a ChatGPT file ID. Visual support depends on the client. Metadata-only returns hashes, size and format without image content.
 
 ### Transform
+
+Omit `format` and all transformation options to copy the original bytes (5 MB limit, no Images Binding required). For another repository, specify `destination_repo` and `branch`; otherwise `branch` defaults to `ref`. Both repositories must satisfy the owner allowlist and PAT permissions.
 
 Transformations require the Images Binding and a PAT with Contents: Read and write. Upload and import also accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
 

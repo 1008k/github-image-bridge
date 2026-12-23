@@ -1,3 +1,4 @@
+import { copyGithubImage } from "./copy.mjs";
 import { imageDimensions } from "./metadata.mjs";
 import { ImageBridgeError } from "./errors.mjs";
 import { downloadGithubImage } from "./download.mjs";
@@ -9,20 +10,28 @@ import { validateDestination, githubToken, uploadImageToGitHub } from "./github.
 export const MAX_CONVERSION_INPUT_BYTES = 20_000_000;
 export const conversionFormats = ["webp", "avif", "jpeg", "png", "gif"];
 
-export async function transformGithubImage({ repo, path, ref, branch = ref, output_path, expected_blob_sha, format, quality, anim, ...transformOptions }, env, {
+export async function transformGithubImage({ repo, path, ref, destination_repo = repo, branch, output_path, expected_blob_sha, format, quality, anim, ...transformOptions }, env, {
   download = downloadGithubImage, upload = uploadImageToGitHub
 } = {}) {
-  if (!env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
   const allowedOwners = env.GITHUB_ALLOWED_OWNERS || "";
   validateDestination(null, { repo, path, branch: ref, allowedOwners });
-  validateDestination({ format }, { repo, path: output_path, branch, allowedOwners, expected_blob_sha });
-  if (ref === branch && path === output_path && expected_blob_sha === undefined) throw new ImageBridgeError("Source and destination paths must be different");
+  validateDestination(null, { repo: destination_repo, path: output_path, branch: branch ?? ref, allowedOwners, expected_blob_sha });
+  const sameRepo = repo.toLowerCase() === destination_repo.toLowerCase();
+  if (branch === undefined && !sameRepo) throw new ImageBridgeError("Destination branch is required for cross-repository transfers");
+  branch ??= ref;
+  if (format === undefined) {
+    if ([quality, anim, ...Object.values(transformOptions)].some(value => value !== undefined)) throw new ImageBridgeError("Format is required for conversion options");
+    return { ...await copyGithubImage({ repo, path, ref, destination_repo, branch, output_path, expected_blob_sha }, env, { download, upload }), source_path: path };
+  }
+  if (!env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
+  validateDestination({ format }, { repo: destination_repo, path: output_path, branch, allowedOwners, expected_blob_sha });
+  if (sameRepo && ref === branch && path === output_path && expected_blob_sha === undefined) throw new ImageBridgeError("Source and destination paths must be different");
   if (!conversionFormats.includes(format)) throw new ImageBridgeError("Unsupported output format");
   const token = githubToken(env);
   const source = await download({ repo, path, ref }, env, { maxBytes: MAX_CONVERSION_INPUT_BYTES });
   const converted = await convertImage(source, { format, quality, anim, ...transformOptions }, env);
   const [result, dimensions] = await Promise.all([
-    upload(converted, { repo, path: output_path, branch, allowedOwners, token, expected_blob_sha }),
+    upload(converted, { repo: destination_repo, path: output_path, branch, allowedOwners, token, expected_blob_sha }),
     imageDimensions(converted, env)
   ]);
   return { ...result, source_path: path, ...conversionStats(source, converted), ...dimensions };

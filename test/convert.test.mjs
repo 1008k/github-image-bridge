@@ -104,3 +104,33 @@ test("transformation metadata describes final bytes", async () => {
   assert.equal(result.width, 320);
   assert.equal(result.height, 200);
 });
+
+test("別リポジトリへの変換は保存先ブランチを明示する", async () => {
+  const { calls, env, deps } = setup();
+  const input = { ...args, destination_repo: "example-owner/other" };
+  await assert.rejects(transformGithubImage(input, env, deps), /branch is required/);
+  await assert.rejects(transformGithubImage({ ...input, destination_repo: "other/images", branch: "work" }, env, deps), /owner/);
+  assert.deepEqual(calls, []);
+  await transformGithubImage(transformSchema.parse({ ...input, branch: "work" }), env, deps);
+  assert.equal(calls[0][1].repo, args.repo);
+  assert.equal(calls.find(c => c[0] === "upload")[1].repo, input.destination_repo);
+});
+
+test("format省略時は無変換コピーを選択し、変換オプションのみの指定は拒否する", async () => {
+  const env = { GITHUB_ALLOWED_OWNERS: "example-owner", GITHUB_TOKEN: "github_pat_test" };
+  const input = { ...args, format: undefined, output_path: "copy.png" };
+  const bytes = new Uint8Array([137,80,78,71,13,10,26,10]);
+  let writes = 0;
+  const deps = {
+    download: async () => {
+      return { bytes, format: "png", size_bytes: bytes.length };
+    },
+    upload: async image => { writes++; assert.deepEqual(image.bytes, bytes); return { path: input.output_path }; }
+  };
+  await assert.rejects(transformGithubImage({ ...input, anim: false }, env, deps), /Format is required/);
+  assert.equal(writes, 0);
+  const result = await transformGithubImage(transformSchema.parse(input), env, deps);
+  assert.equal(result.source_path, input.path);
+  assert.equal(result.converted_bytes, undefined);
+  assert.equal(writes, 1);
+});

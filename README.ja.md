@@ -140,7 +140,7 @@ Gemini：接続、メタデータ取得、取り込み、変換、直接PUTの�
 | `upload_github_image` | 添付画像・ローカル画像を保存（変換も可） |
 | `import_github_image` | HTTPS URLから追加（変換も可） |
 | `download_github_image` | 画像またはメタデータを取得 |
-| `transform_github_image` | GitHub上の画像を変換して保存（別ブランチも可） |
+| `transform_github_image` | GitHub上の画像をコピー・変換して保存（別リポジトリも可） |
 
 AIに既存画像の差し替えを明示的に依頼すると、保存先ファイルの現在のGit blob SHAを取得し、`expected_blob_sha` に指定できます。
 

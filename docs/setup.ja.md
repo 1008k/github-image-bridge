@@ -137,7 +137,7 @@ APIから直接アップロードする場合、`workersDev: true` だけでは�
 | `upload_github_image` | `repo, branch, path, file?`。添付は `openai/fileParams`（`file_id`、`download_url`）、file省略時は直接PUT用認証を発行 |
 | `import_github_image` | `repo, branch, path, url`。リダイレクト・追加認証なしの信頼できるHTTPS URL |
 | `download_github_image` | `repo, path, ref?, metadata_only?`。ref省略時は既定ブランチ。通常は画像本体を返す |
-| `transform_github_image` | `repo, path, ref, output_path, format`。保存先branch指定可（既定はref）。元画像を保持 |
+| `transform_github_image` | `repo, path, ref, output_path`。任意の `format`、`destination_repo`、`branch`。元画像を保持 |
 
 ### GitHubへの画像追加
 
@@ -154,7 +154,9 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
 
 通常取得はMCP画像コンテンツを返します（ChatGPTのファイルIDではありません）。表示可否はクライアントに依存します。メタデータのみの取得では画像本体を省略します。
 
-### GitHub画像変換
+### GitHub画像コピー・変換
+
+`format` とすべての変換オプションを省略すると元バイト列を保持してコピーします（最大5MB、Images Binding不要）。別リポジトリへの保存は `destination_repo` と `branch` を指定します。同一リポジトリでは `branch` の既定値は `ref` です。取得元・保存先ともにOwner制限とPAT権限が適用されます。
 
 変換にはImages BindingとContents: Read and writeのPATが必要です。追加・取り込み時も `transform` を指定できます。例：`{"format":"webp","width":1200,"quality":85}`。最終画像だけを保存し、変換失敗時は書き込みません。変換出力はWebP、AVIF、JPEG、PNG、GIF。通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS（最大5MB）、変換入力は最大20MB、出力は5MBです。拡張子と実形式は一致させます（APNGは.pngも可）。
 
