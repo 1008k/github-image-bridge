@@ -29,3 +29,24 @@ test("コピーは元バイト列を保持し、Images Bindingを必要としな
   await copyGithubImage(args, env, deps);
   assert.equal(writes, 1);
 });
+
+test("SVG cross-repository copy preserves bytes without Images Binding", async () => {
+  const env = { GITHUB_ALLOWED_OWNERS: "example-owner", GITHUB_TOKEN: "github_pat_test" };
+  const args = { repo: "example-owner/source", path: "logo.svg", ref: "main", destination_repo: "example-owner/target", branch: "work", output_path: "logo.svg" };
+  const bytes = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
+  let writes = 0;
+  const deps = {
+    download: async () => ({ bytes, format: "svg", size_bytes: bytes.length }),
+    upload: async (image, destination) => {
+      writes++;
+      assert.deepEqual(image.bytes, bytes);
+      assert.equal(image.format, "svg");
+      assert.equal(destination.repo, args.destination_repo);
+      return { path: destination.path };
+    }
+  };
+  await assert.rejects(copyGithubImage({ ...args, output_path: "logo.png" }, env, deps), /extension/);
+  assert.equal(writes, 0);
+  await copyGithubImage(args, env, deps);
+  assert.equal(writes, 1);
+});
