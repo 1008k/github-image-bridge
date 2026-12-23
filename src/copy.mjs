@@ -13,7 +13,7 @@ export async function copyGithubImage({ repo, path, ref, destination_repo = repo
   if (repo.toLowerCase() === destination_repo.toLowerCase() && ref === branch && path === output_path)
     throw new ImageBridgeError("Source and destination paths must be different");
   const token = githubToken(env);
-  const source = await download({ repo, path, ref }, env);
+  const source = await download({ repo, path, ref }, env, { requireRegularFile: true });
   validateDestination(source, destination);
   const metadata = await imageMetadata(source);
   const [result, dimensions] = await Promise.all([
