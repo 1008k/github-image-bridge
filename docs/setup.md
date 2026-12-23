@@ -158,7 +158,7 @@ Normal downloads return MCP image content, not a ChatGPT file ID. Visual support
 
 Omit `format` and all transformation options to copy the original bytes (5 MB limit, no Images Binding required). For another repository, specify `destination_repo` and `branch`; otherwise `branch` defaults to `ref`. Both repositories must satisfy the owner allowlist and PAT permissions.
 
-Transformations require the Images Binding and a PAT with Contents: Read and write. Upload and import also accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO and ICNS (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
+Transformations require the Images Binding and a PAT with Contents: Read and write. Upload and import also accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO, ICNS and SVG (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
 
 ### Replace an existing image
 
@@ -201,3 +201,5 @@ Update dependencies with npm and commit both `package.json` and `package-lock.js
 After merging the version update, run [Release](https://github.com/1008k/github-image-bridge/actions/workflows/release.yml) on `main` when ready. No version input is needed. The workflow tests, builds, publishes the release with generated notes and assets, and mirrors the latest release to `dist`.
 
 If it fails, rerun the original workflow run to use the same commit. Published assets and tags are not overwritten. If an incomplete draft has inconsistent assets, inspect and remove only that unpublished draft (keep its tag), then rerun.
+
+SVG supports byte-preserving upload, import and copy, and metadata-only download. Use trusted SVG files: only the opening tag and namespace within the first 8 KiB are checked, not XML integrity or safety. SVG conversion, visual download and dimensions are unsupported.

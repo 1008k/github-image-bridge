@@ -49,7 +49,7 @@ test("未許可Owner・不正パス・不正refは認証前に拒否する", asy
   for (const params of [
     { ...input, repo: "other/images" },
     { ...input, path: "../image.png" },
-    { ...input, path: "images/data.svg" },
+    { ...input, path: "images/data.txt" },
     { ...input, ref: "../../main" }
   ]) {
     await assert.rejects(downloadGithubImage(params, env, {fetchImpl: async () => { called = true; }}));
@@ -95,4 +95,12 @@ test("file links use explicit refs or the actual default branch and remain optio
     assert.deepEqual(image.bytes, png);
     assert.equal(image.github_url, expected ? "https://github.com/example-owner/images/blob/" + expected + "/assets/icon%402x.png" : undefined);
   }
+});
+
+test("SVG larger than the identification prefix is downloaded intact", async () => {
+  const bytes = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><!--' + "x".repeat(100_000) + '--></svg>');
+  const image = await downloadGithubImage({ ...input, path: "assets/icon.svg" }, env, { fetchImpl: async () => new Response(bytes) });
+  assert.equal(image.format, "svg");
+  assert.deepEqual(image.bytes, bytes);
+  assert.equal((await imageMetadata(image)).size_bytes, bytes.length);
 });

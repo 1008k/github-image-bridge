@@ -1,6 +1,7 @@
 // Optional inspection must not turn a successful transfer into a failure.
 // The deadline bounds response latency, not the underlying binding call, which has no abort option.
 export async function imageDimensions(image, env, timeoutMs = 3000) {
+  if (image.format === "svg") return {};
   let timer;
   try {
     if (typeof env.IMAGES?.info !== "function") return {};

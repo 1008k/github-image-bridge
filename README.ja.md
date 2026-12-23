@@ -146,7 +146,7 @@ AIに既存画像の差し替えを明示的に依頼すると、保存先ファ
 
 | 項目 | 仕様 |
 | --- | --- |
-| 通常転送の対応画像形式 | PNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS |
+| 通常転送の対応画像形式 | PNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS、SVG（転送のみ） |
 | 通常転送 | 最大5MB |
 | 画像変換 | 入力最大20MB・出力最大5MB |
 | 変換後の画像形式 | WebP、AVIF、JPEG、PNG、GIF |

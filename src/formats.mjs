@@ -1,6 +1,6 @@
 export const formats = {
   png: "image/png", webp: "image/webp", jpeg: "image/jpeg", gif: "image/gif",
-  avif: "image/avif", apng: "image/apng", ico: "image/vnd.microsoft.icon", icns: "image/icns"
+  avif: "image/avif", apng: "image/apng", ico: "image/vnd.microsoft.icon", icns: "image/icns", svg: "image/svg+xml"
 };
 export const extensions = new Map(Object.keys(formats).map(format => [format, format]));
 extensions.set("jpg", "jpeg");
@@ -35,6 +35,31 @@ export function detectFormat(data) {
       for (let offset = 16; offset < length; offset += 4) {
         if (isAvif(offset)) return "avif";
       }
+    }
+  }
+  return detectSvg(data);
+}
+
+function detectSvg(data) {
+  // Identify SVG by its root opening tag, not by validating the entire XML document.
+  // Limit inspection to 8 KiB; unusually long XML prologs are unsupported.
+  const prefix = new TextDecoder().decode(data.subarray(0, 8192));
+  let rest = prefix.trimStart();
+  if (rest.startsWith("<?xml")) {
+    const end = rest.indexOf("?>");
+    if (end === -1) return null;
+    rest = rest.slice(end + 2).trimStart();
+  }
+  while (rest.startsWith("<!--")) {
+    const end = rest.indexOf("-->");
+    if (end === -1) return null;
+    rest = rest.slice(end + 3).trimStart();
+  }
+  const root = rest.match(/^<svg(?=[\s/>])((?:"[^"]*"|'[^']*'|[^"'<>])*)>/);
+  if (root) {
+    const attributes = root[1].matchAll(/\s+([^\s=/"'<>]+)\s*=\s*("[^"]*"|'[^']*')/g);
+    for (const [, name, value] of attributes) {
+      if (name === "xmlns" && value.slice(1, -1) === "http://www.w3.org/2000/svg") return "svg";
     }
   }
   return null;

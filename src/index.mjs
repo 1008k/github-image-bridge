@@ -124,7 +124,7 @@ export function makeServer(env) {
       }
     };
     const conversionInput = env.IMAGES ? { transform: conversionSchema.optional().describe("Optional conversion before saving. Only the final image is committed; input limit 20 MB, output limit 5 MB.") } : {};
-    const description = `Add an image (${supportedFormats}) to an existing branch in an allowed GitHub repository. Maximum ${transferLimit} MB without conversion. Create only by default; replace only with explicit expected_blob_sha.${env.IMAGES ? " Optionally transform before saving to avoid intermediate commits." : ""}`;
+    const description = `Add an image (${supportedFormats}) to an existing branch in an allowed GitHub repository. Maximum ${transferLimit} MB without conversion. SVG supports transfer only. Create only by default; replace only with explicit expected_blob_sha.${env.IMAGES ? " Optionally transform raster images before saving to avoid intermediate commits." : ""}`;
     const annotations = { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false };
     server.registerTool("upload_github_image", {
       title: "Upload an image to GitHub",
@@ -155,7 +155,7 @@ export function makeServer(env) {
   if (env.GITHUB_TOKEN) {
     server.registerTool("download_github_image", {
       title: "Download a GitHub image",
-      description: `Retrieve an image from an allowed GitHub repository. Set metadata_only=true to verify size, format, Git blob SHA and SHA-256 without returning image content. Supported formats: ${supportedFormats}. Maximum ${transferLimit} MB.`,
+      description: `Retrieve an image from an allowed GitHub repository. Set metadata_only=true to verify size, format, Git blob SHA and SHA-256 without returning image content. SVG requires metadata_only=true. Supported formats: ${supportedFormats}. Maximum ${transferLimit} MB.`,
       inputSchema: z.strictObject({
         repo: z.string().describe("Source repository (owner/name)"),
         path: z.string().describe("Image path within the repository"),
@@ -180,7 +180,7 @@ export function makeServer(env) {
   if (env.GITHUB_TOKEN) {
     server.registerTool("transform_github_image", {
       title: "Copy or transform a GitHub image",
-      description: `Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
+      description: `SVG supports copying only. Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
       inputSchema: transformSchema,
       outputSchema: transformResultSchema,
       annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false }
