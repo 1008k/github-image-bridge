@@ -147,7 +147,7 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
   curl --disable --fail --request PUT --header @- --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
 ```
 
-The signed grant fixes destination, transformation and replacement conditions. It is not strictly single-use; normal conflict checks apply. Request a fresh grant after expiry. Private raw GitHub URLs may fail because the PAT is never sent to URL imports; use the repository transform tool instead.
+The signed grant fixes destination, transformation, commit message and replacement conditions. It is not strictly single-use; normal conflict checks apply. Request a fresh grant after expiry. Private raw GitHub URLs may fail because the PAT is never sent to URL imports; use `process_github_image` instead.
 
 ### Download
 
@@ -157,7 +157,7 @@ Normal downloads return MCP image content, not a ChatGPT file ID. Visual support
 
 Omit `transform` to copy the original bytes (5 MB limit, no Images Binding required). For another repository, specify `destination_repo` and `branch`; otherwise `branch` defaults to `ref`. Both repositories must satisfy the owner allowlist and PAT permissions.
 
-Transformations require the Images Binding and a PAT with Contents: Read and write. Both upload and process accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO, ICNS and SVG (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
+Transformations require the Images Binding and a PAT with Contents: Read and write for saves. Both upload and process accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO, ICNS and SVG (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
 
 ### Replace an existing image
 
