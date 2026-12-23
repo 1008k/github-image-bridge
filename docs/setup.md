@@ -136,7 +136,7 @@ Use the MCP tool schemas for full arguments and [Cloudflare Images options](http
 | --- | --- |
 | `upload_github_image` | `repo, branch, path, file?`; attachment via `openai/fileParams` (`file_id`, `download_url`), or direct PUT grant without `file` |
 | `import_github_image` | `repo, branch, path, url`; trusted direct HTTPS URL, without redirects or additional authentication |
-| `download_github_image` | `repo, path, ref?, metadata_only?`; default branch if omitted; original image content unless metadata only |
+| `download_github_image` | `repo, path, ref?, metadata_only?, preview_width?`; default branch if omitted; original image content unless metadata only or preview requested |
 | `transform_github_image` | `repo, path, ref, output_path`; optional `format`, `destination_repo`, `branch`; original preserved |
 
 ### Upload
@@ -161,6 +161,8 @@ Omit `format` and all transformation options to copy the original bytes (5 MB li
 Transformations require the Images Binding and a PAT with Contents: Read and write. Upload and import also accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO, ICNS and SVG (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
 
 ### Replace an existing image
+
+For visual review, set `preview_width` (1–2048 pixels) to return a reduced static WebP without upscaling; original metadata is retained and preview metadata is nested under `preview`. Do not combine with `metadata_only`. For a conversion preview, set `dry_run: true` and `format`, omitting all destination options including `output_path`. Both use Images Binding and consume transformation usage, without writing to GitHub. SVG is excluded.
 
 Writes target existing branches and create only by default. For explicitly requested replacements, retrieve the current `blob_sha` (not SHA-256) for the destination path and branch using `download_github_image` with `metadata_only: true` or GitHub metadata and pass it as `expected_blob_sha`. No deletion is needed. Missing files, conflicts and nonregular paths are rejected. Never refresh the SHA and retry automatically.
 

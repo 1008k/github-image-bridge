@@ -10,11 +10,21 @@ import { validateDestination, githubToken, uploadImageToGitHub } from "./github.
 export const MAX_CONVERSION_INPUT_BYTES = 20_000_000;
 export const conversionFormats = ["webp", "avif", "jpeg", "png", "gif"];
 
-export async function transformGithubImage({ repo, path, ref, destination_repo = repo, branch, output_path, expected_blob_sha, format, quality, anim, ...transformOptions }, env, {
+export async function transformGithubImage({ repo, path, ref, destination_repo, branch, output_path, expected_blob_sha, dry_run = false, format, quality, anim, ...transformOptions }, env, {
   download = downloadGithubImage, upload = uploadImageToGitHub
 } = {}) {
   const allowedOwners = env.GITHUB_ALLOWED_OWNERS || "";
   validateDestination(null, { repo, path, branch: ref, allowedOwners });
+  if (dry_run) {
+    if (format === undefined) throw new ImageBridgeError("Format is required for dry_run");
+    if (output_path !== undefined || branch !== undefined || expected_blob_sha !== undefined || destination_repo !== undefined) throw new ImageBridgeError("dry_run does not accept destination options");
+    if (!env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
+    githubToken(env);
+    const source = await download({ repo, path, ref }, env, { maxBytes: MAX_CONVERSION_INPUT_BYTES });
+    const image = await convertImage(source, { format, quality, anim, ...transformOptions }, env);
+    return { image, metadata: { dry_run: true, repo, source_path: path, ref, format: image.format, size_bytes: image.size_bytes, sha256: image.sha256, ...conversionStats(source, image), ...await imageDimensions(image, env) } };
+  }
+  destination_repo ??= repo;
   validateDestination(null, { repo: destination_repo, path: output_path, branch: branch ?? ref, allowedOwners, expected_blob_sha });
   const sameRepo = repo.toLowerCase() === destination_repo.toLowerCase();
   if (branch === undefined && !sameRepo) throw new ImageBridgeError("Destination branch is required for cross-repository transfers");

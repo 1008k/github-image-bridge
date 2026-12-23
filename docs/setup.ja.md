@@ -136,7 +136,7 @@ APIから直接アップロードする場合、`workersDev: true` だけでは�
 | --- | --- |
 | `upload_github_image` | `repo, branch, path, file?`。添付は `openai/fileParams`（`file_id`、`download_url`）、file省略時は直接PUT用認証を発行 |
 | `import_github_image` | `repo, branch, path, url`。リダイレクト・追加認証なしの信頼できるHTTPS URL |
-| `download_github_image` | `repo, path, ref?, metadata_only?`。ref省略時は既定ブランチ。通常は画像本体を返す |
+| `download_github_image` | `repo, path, ref?, metadata_only?, preview_width?`。ref省略時は既定ブランチ。通常は画像本体を返す |
 | `transform_github_image` | `repo, path, ref, output_path`。任意の `format`、`destination_repo`、`branch`。元画像を保持 |
 
 ### GitHubへの画像追加
@@ -161,6 +161,8 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
 変換にはImages BindingとContents: Read and writeのPATが必要です。追加・取り込み時も `transform` を指定できます。例：`{"format":"webp","width":1200,"quality":85}`。最終画像だけを保存し、変換失敗時は書き込みません。変換出力はWebP、AVIF、JPEG、PNG、GIF。通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS、SVG（最大5MB）、変換入力は最大20MB、出力は5MBです。拡張子と実形式は一致させます（APNGは.pngも可）。
 
 ### 既存画像の差し替え
+
+目視確認には `preview_width`（1〜2048px）を指定すると、拡大せず縮小したWebP静止画を返します。元画像のメタデータを保持し、プレビュー情報は `preview` に分離します。`metadata_only` との併用はできません。変換結果の確認には `dry_run: true` と `format` を指定し、`output_path` を含む保存先指定を省略します。どちらもImages Bindingの変換利用枠を消費しますが、GitHubへの書き込みは行いません。SVGは対象外です。
 
 書き込み先は既存ブランチ、既定は新規追加です。明示的な差し替え依頼がある場合だけ、保存先のパス・ブランチを指定した `download_github_image` の `metadata_only: true` またはGitHubのメタデータで現在の `blob_sha`（SHA-256ではない）を取得し、 `expected_blob_sha` に指定します。削除は不要です。未作成・競合・通常ファイル以外は拒否します。SHAを更新して自動再試行しないでください。
 

@@ -5,7 +5,7 @@ import pkg from "../package.json" with { type: "json" };
 import { uploadGithubImage } from "./upload.mjs";
 import { prepareUpload } from "./direct-upload.mjs";
 import { downloadGithubImage, imageToMcpContent, imageMetadata } from "./download.mjs";
-import { transformGithubImage, conversionFormats, MAX_CONVERSION_INPUT_BYTES } from "./convert.mjs";
+import { transformGithubImage, convertImage, conversionFormats, MAX_CONVERSION_INPUT_BYTES } from "./convert.mjs";
 import { formats } from "./formats.mjs";
 import { MAX_BYTES } from "./inspect.mjs";
 import { imageDimensions } from "./metadata.mjs";
@@ -42,7 +42,8 @@ const uploadResultSchema = saveResultSchema.partial().extend({
 });
 const downloadResultSchema = z.object({
   repo: z.string(), path: z.string(), ref: z.string().nullable(),
-  format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string(), ...imageDetailFields
+  format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string(), ...imageDetailFields,
+  preview: z.object({ format: z.string(), size_bytes: z.number(), width: z.number().optional(), height: z.number().optional() }).optional()
 });
 const transformResultSchema = z.object({
   ...saveResultFields, source_path: z.string(), original_bytes: z.number().optional(),
@@ -107,7 +108,8 @@ export const transformSchema = z.strictObject({
   path: z.string().describe("Source image path"),
   ref: z.string().describe("Source branch, tag or commit"),
   branch: z.string().optional().describe("Existing destination working branch; defaults to ref"),
-  output_path: z.string().describe("Destination image path"),
+  output_path: z.string().optional().describe("Destination image path; required unless dry_run=true"),
+  dry_run: z.boolean().optional().describe("Transform and return image and metadata without saving. Requires format; omit destination options."),
   expected_blob_sha: expectedBlobSha,
   ...conversionSchema.shape,
   format: conversionSchema.shape.format.optional().describe("Omit for byte-preserving copy; required for conversion options")
@@ -155,22 +157,27 @@ export function makeServer(env) {
   if (env.GITHUB_TOKEN) {
     server.registerTool("download_github_image", {
       title: "Download a GitHub image",
-      description: `Retrieve an image from an allowed GitHub repository. Set metadata_only=true to verify size, format, Git blob SHA and SHA-256 without returning image content. SVG requires metadata_only=true. Supported formats: ${supportedFormats}. Maximum ${transferLimit} MB.`,
+      description: `Retrieve an image from an allowed GitHub repository. Set metadata_only=true to verify size, format, Git blob SHA and SHA-256 without returning image content. Set preview_width to request a reduced-size visual preview instead of original image content. SVG requires metadata_only=true. Supported formats: ${supportedFormats}. Maximum ${transferLimit} MB.`,
       inputSchema: z.strictObject({
         repo: z.string().describe("Source repository (owner/name)"),
         path: z.string().describe("Image path within the repository"),
         ref: z.string().optional().describe("Branch, tag or commit; defaults to the default branch"),
-        metadata_only: z.boolean().optional().describe("Return metadata only, without image bytes; use for verification instead of visual review")
+        metadata_only: z.boolean().optional().describe("Return metadata only, without image bytes; use for verification instead of visual review"),
+        preview_width: z.number().int().min(1).max(2048).optional().describe("Maximum preview width in pixels; no upscaling. Requires Images Binding and cannot be combined with metadata_only.")
       }),
       // Keep multimodal content visible to clients that project schema-defined outputs.
       // Validate metadata internally instead of advertising an output schema.
       annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true }
-    }, async ({ repo, path, ref, metadata_only = false }) => {
+    }, async ({ repo, path, ref, metadata_only = false, preview_width }) => {
       try {
+        if (preview_width !== undefined && metadata_only) throw new ImageBridgeError("preview_width cannot be combined with metadata_only");
+        if (preview_width !== undefined && !env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
         const image = await downloadGithubImage({ repo, path, ref }, env, { includeFileUrl: true });
         const [metadata, dimensions] = await Promise.all([imageMetadata(image), imageDimensions(image, env)]);
-        const result = resultContent(downloadResultSchema.parse({ repo, path, ref: ref ?? null, ...(image.github_url ? { github_url: image.github_url } : {}), ...metadata, ...dimensions }));
-        if (!metadata_only) result.content.push(imageToMcpContent(image));
+        const preview = preview_width === undefined ? undefined : await convertImage(image, { format: "webp", width: preview_width, fit: "scale-down", anim: false }, env);
+        const previewMetadata = preview ? { format: preview.format, size_bytes: preview.size_bytes, ...await imageDimensions(preview, env) } : undefined;
+        const result = resultContent(downloadResultSchema.parse({ repo, path, ref: ref ?? null, ...(image.github_url ? { github_url: image.github_url } : {}), ...metadata, ...dimensions, ...(previewMetadata ? { preview: previewMetadata } : {}) }));
+        if (!metadata_only) result.content.push(imageToMcpContent(preview ? { ...preview, mime_type: formats[preview.format] } : image));
         return result;
       } catch (error) {
         return errorContent(error);
@@ -180,14 +187,20 @@ export function makeServer(env) {
   if (env.GITHUB_TOKEN) {
     server.registerTool("transform_github_image", {
       title: "Copy or transform a GitHub image",
-      description: `SVG supports copying only. Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
+      description: `SVG supports copying only. Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Set dry_run=true to preview a conversion without saving. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
       inputSchema: transformSchema,
-      outputSchema: transformResultSchema,
+      // Do not advertise an output schema: clients must retain multimodal preview content.
       annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false }
     }, async (input) => {
       try {
+        if (!input.dry_run && input.output_path === undefined) throw new ImageBridgeError("Destination image path is required");
         const result = await transformGithubImage(input, env);
-        return resultContent(result);
+        if (input.dry_run) {
+          const response = resultContent(result.metadata);
+          response.content.push(imageToMcpContent({ ...result.image, mime_type: formats[result.image.format] }));
+          return response;
+        }
+        return resultContent(transformResultSchema.parse(result));
       } catch (error) {
         return errorContent(error);
       }
