@@ -121,41 +121,26 @@ export const transformSchema = z.strictObject({
 export function makeServer(env) {
   const server = new McpServer({ name: pkg.name, version: pkg.version });
   if (env.GITHUB_TOKEN) {
-    const upload = async input => {
-      try {
-        return resultContent(await uploadGithubImage(input, env));
-      } catch (error) {
-        return errorContent(error);
-      }
-    };
     const conversionInput = env.IMAGES ? { transform: conversionSchema.optional().describe("Optional conversion before saving. Only the final image is committed; input limit 20 MB, output limit 5 MB.") } : {};
     const description = `Add an image (${supportedFormats}) to an existing branch in an allowed GitHub repository. Maximum ${transferLimit} MB without conversion. SVG supports transfer only. Create only by default; replace only with explicit expected_blob_sha.${env.IMAGES ? " Optionally transform raster images before saving to avoid intermediate commits." : ""}`;
     const annotations = { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false };
     server.registerTool("upload_github_image", {
       title: "Upload an image to GitHub",
-      description: `${description} Use a client-provided file attachment via openai/fileParams. If the client can send local binary files directly over HTTPS, omit file to obtain a short-lived upload URL and bearer token, then PUT the raw image bytes with Authorization: Bearer <upload_token>. Do not expose the token in chat or logs. The image is saved only after the PUT succeeds.`,
-      inputSchema: z.strictObject({ file: fileSpec.optional(), ...destinationSchema, ...conversionInput }),
+      description: `${description} Provide either a client attachment via openai/fileParams or a trusted direct HTTPS image URL without redirects or extra authentication. For private repository images use process_github_image. If neither file nor url is provided, obtain a short-lived upload URL and bearer token, then PUT the raw image bytes with Authorization: Bearer <upload_token>. Do not expose the token in chat or logs. The image is saved only after the PUT succeeds.`,
+      inputSchema: z.strictObject({ file: fileSpec.optional(), url: z.string().optional().describe("Trusted direct HTTPS image URL; mutually exclusive with file"), ...destinationSchema, ...conversionInput }),
       outputSchema: uploadResultSchema,
       annotations,
       _meta: { "openai/fileParams": ["file"] }
-    }, async ({ file, ...destination }) => {
-      if (file === undefined) {
-        try { return resultContent(await prepareUpload(destination, env)); }
-        catch (error) { return errorContent(error); }
+    }, async ({ file, url, ...destination }) => {
+      try {
+        if (file !== undefined && url !== undefined) throw new ImageBridgeError("Specify either file or url, not both");
+        if (file === undefined && url === undefined) return resultContent(await prepareUpload(destination, env));
+        if (file !== undefined && !file.file_id.trim()) throw new ImageBridgeError("Missing file_id");
+        return resultContent(await uploadGithubImage({ ...destination, url: file?.download_url ?? url }, env));
+      } catch (error) {
+        return errorContent(error);
       }
-      if (!file.file_id.trim()) return errorContent(new ImageBridgeError("Missing file_id"));
-      return upload({ ...destination, url: file.download_url });
     });
-    server.registerTool("import_github_image", {
-      title: "Import an image from a URL to GitHub",
-      description: `${description} Use a trusted, directly accessible HTTPS image URL, without redirects or additional authentication headers. Private GitHub raw URLs are not authenticated; use transform_github_image for repository images. Do not invent URLs or expose signed URLs in chat.`,
-      inputSchema: z.strictObject({
-        url: z.string().describe("Trusted direct HTTPS image URL"),
-        ...destinationSchema, ...conversionInput
-      }),
-      outputSchema: saveResultSchema,
-      annotations
-    }, upload);
   }
   if (env.GITHUB_TOKEN) {
     server.registerTool("download_github_image", {
@@ -188,7 +173,7 @@ export function makeServer(env) {
     });
   }
   if (env.GITHUB_TOKEN) {
-    server.registerTool("transform_github_image", {
+    server.registerTool("process_github_image", {
       title: "Copy or transform a GitHub image",
       description: `SVG supports copying only. Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Set dry_run=true to preview a conversion without saving. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
       inputSchema: transformSchema,
