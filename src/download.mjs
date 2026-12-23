@@ -1,7 +1,7 @@
 import { ImageBridgeError, fetchForOperation } from "./errors.mjs";
 import { detectFormat, formats } from "./formats.mjs";
 import { readLimitedBytes, MAX_BYTES } from "./inspect.mjs";
-import { githubToken, githubFileUrl, validateDestination, validateImageLocation, resolveRegularSource } from "./github.mjs";
+import { githubToken, githubFileUrl, validateDestination, validateImageLocation } from "./github.mjs";
 
 const API = "https://api.github.com";
 
@@ -25,7 +25,7 @@ export async function imageMetadata(image) {
 }
 
 export async function downloadGithubImage({ repo, path, ref }, env, {
-  fetchImpl = fetch, maxBytes = MAX_BYTES, includeFileUrl = false, requireRegularFile = false
+  fetchImpl = fetch, maxBytes = MAX_BYTES, includeFileUrl = false
 } = {}) {
   const allowedOwners = env.GITHUB_ALLOWED_OWNERS || "";
   validateImageLocation({ repo, path, allowedOwners });
@@ -33,9 +33,7 @@ export async function downloadGithubImage({ repo, path, ref }, env, {
 
   const token = githubToken(env);
   const url = `${API}/repos/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
-  const source = requireRegularFile ? await resolveRegularSource({ repo, path, ref, token, fetchImpl }) : null;
-  const readRef = source?.ref ?? ref;
-  const fullUrl = readRef === undefined ? url : url + "?ref=" + encodeURIComponent(readRef);
+  const fullUrl = ref === undefined ? url : url + "?ref=" + encodeURIComponent(ref);
   const signal = AbortSignal.timeout(15_000);
   const response = await fetchForOperation(fetchImpl, fullUrl, {
     headers: {
@@ -53,7 +51,6 @@ export async function downloadGithubImage({ repo, path, ref }, env, {
   if (!format) throw new ImageBridgeError("Unsupported image format", "UNSUPPORTED_FORMAT");
   validateDestination({ format }, { repo, path, branch: ref ?? "main", allowedOwners });
   const image = { bytes, format, mime_type: formats[format], size_bytes: bytes.length };
-  if (source && (await imageMetadata(image)).blob_sha !== source.blobSha) throw new ImageBridgeError("Source blob SHA mismatch", "GITHUB_SOURCE_FAILED");
   if (includeFileUrl) {
     let linkRef = ref;
     if (linkRef === undefined) {
