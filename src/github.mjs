@@ -48,24 +48,12 @@ async function verifyReplacementTree({ repo, path, treeSha, expectedBlobSha, hea
     if (tree.truncated || !Array.isArray(tree.tree)) throw new ImageBridgeError("Incomplete GitHub destination tree", "GITHUB_TREE_FAILED");
     const entry = tree.tree.find(item => item.path === parts[i]);
     if (i === parts.length - 1) {
-      if (entry?.type !== "blob" || !["100644", "100755"].includes(entry.mode) || !/^[a-f0-9]{40}$/.test(entry.sha ?? "") || (expectedBlobSha !== undefined && entry.sha !== expectedBlobSha)) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file", "SHA_MISMATCH");
-      return entry.sha;
+      if (entry?.type !== "blob" || !["100644", "100755"].includes(entry.mode) || entry.sha !== expectedBlobSha) throw new ImageBridgeError("Destination blob SHA mismatch or not a regular file", "SHA_MISMATCH");
     } else {
       if (entry?.type !== "tree" || entry.mode !== "040000") throw new ImageBridgeError("Destination path is not a regular directory");
       treeSha = entry.sha;
     }
   }
-}
-
-// Resolve the source once and inspect the immutable commit tree before reading bytes.
-export async function resolveRegularSource({ repo, path, ref, token, fetchImpl = fetch }) {
-  const headers = { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "github-image-bridge" };
-  const response = await fetchForOperation(fetchImpl, `${API}/repos/${repo}/commits/${encodeURIComponent(ref)}`, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }, "GitHub source check failed", "GITHUB_SOURCE_FAILED");
-  if (response.status !== 200) throw new ImageBridgeError("GitHub source check failed", "GITHUB_SOURCE_FAILED", { http_status: response.status });
-  const commit = await readGitHubObject(response, "GitHub source check failed", "GITHUB_SOURCE_FAILED");
-  if (!/^[a-f0-9]{40}$/.test(commit.sha ?? "")) throw new ImageBridgeError("Invalid GitHub source commit", "GITHUB_SOURCE_FAILED");
-  const blobSha = await verifyReplacementTree({ repo, path, treeSha: commit.commit?.tree?.sha, headers, fetchImpl });
-  return { ref: commit.sha, blobSha };
 }
 
 // Only report a SHA corroborated by the branch's regular-file tree entry.
