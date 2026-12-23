@@ -13,7 +13,7 @@ Dimensions were independently read from the PNG IHDR, WebP image header and JPEG
 
 ## Run a client check
 
-Check the deployed version and discover the tool list first. For v2, expect exactly `upload_github_image`, `download_github_image`, and `process_github_image`. For v1, use `import_github_image` for URL imports and `transform_github_image` with flat conversion options. In v2 use `upload_github_image` with `url`, and `process_github_image` with `transform: { format, width }`; omit `transform` for byte-preserving copies.
+Check the deployed version and discover the tool list first. Expect exactly `upload_github_image`, `download_github_image`, and `process_github_image`. Use `upload_github_image` with `url` for URL imports and `process_github_image` with `transform: { format, width }` for conversion; omit `transform` for byte-preserving copies.
 
 Use a fresh output prefix `tmp/bridge-test/<server-version>/<client>/<run-id>/` on this same branch. Never write to main, fixtures/, or another run's output. Leave previous test files intact unless cleanup is explicitly authorized.
 
@@ -24,7 +24,7 @@ Use a fresh output prefix `tmp/bridge-test/<server-version>/<client>/<run-id>/` 
 5. Test cross-ref save from a pinned source commit to the test branch. Confirm the original is unchanged.
 6. If supported, request direct PUT authorization and perform binary PUT with an authorized HTTPS client; verify saved metadata and hash. Record authorization issuance separately from successful transfer. Test attachments if the client supports them. Never log tokens or signed URLs.
 7. For private-repository checks, use a separately authorized private test branch and non-sensitive fixtures; do not copy private assets or identifiers into public reports. Skip when unavailable.
-8. On v2, verify a byte-preserving copy (matching hashes), a conversion with nested transform, and rejection of simultaneous file and url. On v1.5 or later, check download preview_width and conversion dry_run without writes. On v1.6 or later, verify an explicit commit_message on a disposable output.
+8. Verify a byte-preserving copy (matching hashes), a conversion with nested transform, and rejection of simultaneous file and url. Check download preview_width and conversion dry_run without writes. Verify an explicit commit_message on a disposable output.
 9. Test large.png (2–5 MB) with normal download and metadata-only separately. Record payload delivery separately from visual display. Keep malformed and over-limit cases in automated tests unless specifically needed for live verification.
 
 Report pass / fail / not tested per operation, actual metadata, image visibility, any manual intervention and client limitations. Do not claim a passing result solely from a tool call. Record results in [the ongoing client compatibility issue #35](https://github.com/1008k/github-image-bridge/issues/35); keep credentials out of reports. No new automated workflow or deployment is required.
