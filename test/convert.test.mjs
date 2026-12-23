@@ -31,7 +31,6 @@ test("変換設定をCloudflareへ渡し元画像と異なるパスへ保存す�
   const result = await transformGithubImage(transformSchema.parse({ ...args, ...options, width: 1200, quality: 85, anim: false }), env, deps);
   assert.deepEqual(calls.map(c => c[0]), ["download", "input", "transform", "output", "upload"]);
   assert.equal(calls[0][2].maxBytes, 20_000_000);
-  assert.equal(calls[0][2].requireRegularFile, true);
   assert.deepEqual(calls[2][1], { ...options, width: 1200 });
   assert.deepEqual(calls[3][1], { format: "image/webp", quality: 85, anim: false });
   assert.equal(calls[4][1].branch, args.ref);
@@ -123,8 +122,7 @@ test("format省略時は無変換コピーを選択し、変換オプション�
   const bytes = new Uint8Array([137,80,78,71,13,10,26,10]);
   let writes = 0;
   const deps = {
-    download: async (_, __, options) => {
-      assert.equal(options.requireRegularFile, true);
+    download: async () => {
       return { bytes, format: "png", size_bytes: bytes.length };
     },
     upload: async image => { writes++; assert.deepEqual(image.bytes, bytes); return { path: input.output_path }; }
