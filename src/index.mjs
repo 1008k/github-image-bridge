@@ -115,6 +115,10 @@ export const transformSchema = z.strictObject({
   format: conversionSchema.shape.format.optional().describe("Omit for byte-preserving copy; required for conversion options")
 });
 
+const processSchema = transformSchema.omit(Object.fromEntries(Object.keys(conversionSchema.shape).map(key => [key, true]))).extend({
+  transform: conversionSchema.optional().describe("Omit to copy original bytes; specify format and optional conversion settings to transform")
+});
+
 export function makeServer(env) {
   const server = new McpServer({ name: pkg.name, version: pkg.version });
   if (!env.GITHUB_TOKEN) return server;
@@ -168,14 +172,15 @@ export function makeServer(env) {
   });
   server.registerTool("process_github_image", {
     title: "Copy or transform a GitHub image",
-    description: `SVG supports copying only. Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to convert or edit with Cloudflare Images. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Set dry_run=true to preview a conversion without saving. Create only by default; replace only with explicit expected_blob_sha. Other options use Cloudflare defaults.`,
-    inputSchema: transformSchema,
+    description: `SVG supports copying only. Omit transform to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify transform to convert or edit with Cloudflare Images. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Set dry_run=true to preview a conversion without saving. Create only by default; replace only with explicit expected_blob_sha. Other options use Cloudflare defaults.`,
+    inputSchema: processSchema,
     // Do not advertise an output schema: clients must retain multimodal preview content.
     annotations
   }, async (input) => {
     try {
       if (!input.dry_run && input.output_path === undefined) throw new ImageBridgeError("Destination image path is required");
-      const result = await transformGithubImage(input, env);
+      const { transform, ...sourceAndDestination } = input;
+      const result = await transformGithubImage({ ...sourceAndDestination, ...transform }, env);
       if (input.dry_run) {
         const response = resultContent(result.metadata);
         response.content.push(imageToMcpContent({ ...result.image, mime_type: formats[result.image.format] }));
