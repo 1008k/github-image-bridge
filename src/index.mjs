@@ -47,10 +47,7 @@ const downloadResultSchema = z.object({
   format: z.string(), size_bytes: z.number(), sha256: z.string(), blob_sha: z.string(), ...imageDetailFields,
   preview: z.object({ format: z.string(), size_bytes: z.number(), width: z.number().optional(), height: z.number().optional() }).optional()
 });
-const transformResultSchema = z.object({
-  ...saveResultFields, source_path: z.string(), original_bytes: z.number().optional(),
-  converted_bytes: z.number().optional(), reduction_ratio: z.number().optional()
-});
+const processResultSchema = saveResultSchema.extend({ source_path: z.string() });
 const resultContent = result => ({
   structuredContent: result,
   content: [{ type: "text", text: JSON.stringify(result) }]
@@ -120,7 +117,8 @@ export const transformSchema = z.strictObject({
 
 export function makeServer(env) {
   const server = new McpServer({ name: pkg.name, version: pkg.version });
-  if (env.GITHUB_TOKEN) {
+  if (!env.GITHUB_TOKEN) return server;
+  {
     const conversionInput = env.IMAGES ? { transform: conversionSchema.optional().describe("Optional conversion before saving. Only the final image is committed; input limit 20 MB, output limit 5 MB.") } : {};
     const description = `Add an image (${supportedFormats}) to an existing branch in an allowed GitHub repository. Maximum ${transferLimit} MB without conversion. SVG supports transfer only. Create only by default; replace only with explicit expected_blob_sha.${env.IMAGES ? " Optionally transform raster images before saving to avoid intermediate commits." : ""}`;
     const annotations = { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false };
@@ -142,7 +140,7 @@ export function makeServer(env) {
       }
     });
   }
-  if (env.GITHUB_TOKEN) {
+  {
     server.registerTool("download_github_image", {
       title: "Download a GitHub image",
       description: `Retrieve an image from an allowed GitHub repository. Set metadata_only=true to verify size, format, Git blob SHA and SHA-256 without returning image content. Set preview_width to request a reduced-size visual preview instead of original image content. SVG requires metadata_only=true. Supported formats: ${supportedFormats}. Maximum ${transferLimit} MB.`,
@@ -172,7 +170,7 @@ export function makeServer(env) {
       }
     });
   }
-  if (env.GITHUB_TOKEN) {
+  {
     server.registerTool("process_github_image", {
       title: "Copy or transform a GitHub image",
       description: `SVG supports copying only. Omit format and all conversion options to copy original bytes (maximum ${transferLimit} MB, no Images binding required). Specify format to use Cloudflare Images to change image format, size or quality, remove backgrounds, trim edges, adjust colors and more. Save in the source or another allowed repository on an existing destination branch (defaults to ref only within the source repository). Input limit: ${MAX_CONVERSION_INPUT_BYTES / 1_000_000} MB; output limit: ${transferLimit} MB. Set dry_run=true to preview a conversion without saving. Create only by default; replace only with explicit expected_blob_sha. Unspecified options use Cloudflare defaults.`,
@@ -188,7 +186,7 @@ export function makeServer(env) {
           response.content.push(imageToMcpContent({ ...result.image, mime_type: formats[result.image.format] }));
           return response;
         }
-        return resultContent(transformResultSchema.parse(result));
+        return resultContent(processResultSchema.parse(result));
       } catch (error) {
         return errorContent(error);
       }
