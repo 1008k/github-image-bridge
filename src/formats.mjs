@@ -41,6 +41,11 @@ export function detectFormat(data) {
   // Limit inspection to 8 KiB; unusually long XML prologs are unsupported.
   const prefix = new TextDecoder().decode(data.subarray(0, 8192));
   const root = prefix.match(/^\s*(?:<\?xml\s[^?]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg(?=[\s/>])((?:"[^"]*"|'[^']*'|[^"'<>])*)>/);
-  if (root && /(?:^|\s)xmlns\s*=\s*(?:"http:\/\/www\.w3\.org\/2000\/svg"|'http:\/\/www\.w3\.org\/2000\/svg')(?=\s|\/|$)/.test(root[1])) return "svg";
+  if (root) {
+    const attributes = root[1].matchAll(/\s+([^\s=/"'<>]+)\s*=\s*("[^"]*"|'[^']*')/g);
+    for (const [, name, value] of attributes) {
+      if (name === "xmlns" && value.slice(1, -1) === "http://www.w3.org/2000/svg") return "svg";
+    }
+  }
   return null;
 }
