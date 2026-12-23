@@ -37,10 +37,25 @@ export function detectFormat(data) {
       }
     }
   }
+  return detectSvg(data);
+}
+
+function detectSvg(data) {
   // Identify SVG by its root opening tag, not by validating the entire XML document.
   // Limit inspection to 8 KiB; unusually long XML prologs are unsupported.
   const prefix = new TextDecoder().decode(data.subarray(0, 8192));
-  const root = prefix.match(/^\s*(?:<\?xml\s[^?]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg(?=[\s/>])((?:"[^"]*"|'[^']*'|[^"'<>])*)>/);
+  let rest = prefix.trimStart();
+  if (rest.startsWith("<?xml")) {
+    const end = rest.indexOf("?>");
+    if (end === -1) return null;
+    rest = rest.slice(end + 2).trimStart();
+  }
+  while (rest.startsWith("<!--")) {
+    const end = rest.indexOf("-->");
+    if (end === -1) return null;
+    rest = rest.slice(end + 3).trimStart();
+  }
+  const root = rest.match(/^<svg(?=[\s/>])((?:"[^"]*"|'[^']*'|[^"'<>])*)>/);
   if (root) {
     const attributes = root[1].matchAll(/\s+([^\s=/"'<>]+)\s*=\s*("[^"]*"|'[^']*')/g);
     for (const [, name, value] of attributes) {
