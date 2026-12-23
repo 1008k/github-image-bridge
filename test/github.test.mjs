@@ -22,6 +22,7 @@ test("保存先が未作成なら画像を追加する", async () => {
   assert.equal(calls.length, 3);
   assert.ok(calls.every(({request}) => request.signal instanceof AbortSignal));
   assert.equal(JSON.parse(calls[2].request.body).content, "iVBORw0KGgo=");
+  assert.equal(JSON.parse(calls[2].request.body).message, "Add image: assets/images/example.png");
 });
 
 test("既存画像の上書きを拒否する", async () => {
@@ -251,4 +252,18 @@ test("write deadline expiry preserves unknown outcome and timeout classification
     return new Response(null, { status: 404 });
   } }), { code: "GITHUB_WRITE_UNKNOWN", timed_out: true });
   assert.equal(writes, 1);
+});
+
+test("optional commit message is passed unchanged and invalid messages fail before network access", async () => {
+  const path = "image.png";
+  for (const commit_message of ["", " ", "a".repeat(501), "line\nline", 42, null]) {
+    await assert.rejects(uploadImageToGitHub(image, { ...options, path, commit_message, fetchImpl: async () => assert.fail("Unexpected request") }), /Invalid commit message/);
+  }
+  const commit_message = "画像を最適化";
+  await uploadImageToGitHub(image, { ...options, path, commit_message, fetchImpl: async (url, request) => {
+    if (url.includes("/branches/")) return Response.json(branchInfo);
+    if (request.method !== "PUT") return new Response(null, { status: 404 });
+    assert.equal(JSON.parse(request.body).message, commit_message);
+    return Response.json({}, { status: 201 });
+  } });
 });

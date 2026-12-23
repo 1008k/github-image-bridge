@@ -164,6 +164,8 @@ Transformations require the Images Binding and a PAT with Contents: Read and wri
 
 For visual review, set `preview_width` (1–2048 pixels) to return a reduced static WebP without upscaling; original metadata is retained and preview metadata is nested under `preview`. Do not combine with `metadata_only`. For a conversion preview, set `dry_run: true` and `format`, omitting all destination options including `output_path`. Both use Images Binding and consume transformation usage, without writing to GitHub. SVG is excluded.
 
+All save operations accept an optional single-line `commit_message` (up to 500 UTF-16 code units). Omit it for the generated default. Never include credentials or signed URLs. Direct PUT binds the message to the signed grant; dry runs reject it.
+
 Writes target existing branches and create only by default. For explicitly requested replacements, retrieve the current `blob_sha` (not SHA-256) for the destination path and branch using `download_github_image` with `metadata_only: true` or GitHub metadata and pass it as `expected_blob_sha`. No deletion is needed. Missing files, conflicts and nonregular paths are rejected. Never refresh the SHA and retry automatically.
 
 Results contain hashes and metadata in MCP text/structuredContent or direct PUT JSON. Optional fields are `width` and `height` (pixels) and `github_url`; saves link to the commit when available, otherwise the destination branch. No transparency field is returned. Private links require GitHub access. Conversion results include original and final sizes and reduction ratio.

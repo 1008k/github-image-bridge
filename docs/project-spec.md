@@ -21,6 +21,7 @@ AIクライアントとGitHub間の画像転送・基本的な最適化を、手
 | `transform_github_image` | `repo`・`path`・`ref`・`output_path`、任意`destination_repo`・`branch`（同一リポジトリでは既定`ref`、別リポジトリでは必須）・`format`と変換オプション。変換指定なしは元バイト列を保持してコピー（通常転送上限、Images Binding不要）。変換オプション指定時は`format`必須。元画像を保持 |
 
 - 添付・URL・直接PUTは形式・サイズ・保存先の検証を共有する。追加・取り込み時の任意`transform`を含め、変換にはImages Bindingと書き込み可能なPATが必要で、成功した最終画像だけを保存する。
+- 保存系ツールは任意の`commit_message`（空白のみ不可、最大500 UTF-16コード単位、改行・ASCII制御文字不可）を受け付ける。省略時は従来の自動生成。直接PUTでは署名対象に含め、`dry_run`では拒否する。認証情報や署名付きURLを含めない。
 - 保存先は実在ブランチ。既定は新規追加とし、明示的な差し替え時のみ現在のGit blob SHAを`expected_blob_sha`に指定する。Git Trees APIで通常ファイル・実体・SHAを確認し、Contents APIにもSHAを渡して競合を防ぐ。不正な確認応答・未作成・不一致は拒否する。
 - 直接PUTの認証は300秒。署名で保存先・変換・差し替えSHAを固定し、接続キー・PAT・origin変更で失効する。認証情報はURLに含めない。期限・署名・レート・サイズ・保存先を検証し、受信中の期限切れは中断する。厳密な一回限りを保証せず、通常の競合確認を適用する。
 - 結果はMCP `structuredContent`とテキスト、直接PUTはJSONで返す。SHA-256・Git blob SHA、取得可能な `github_url`・`width`・`height`（ピクセル）を含む。保存URLは有効なcommit SHAで固定し、取得URLは明示`ref`または取得可能な既定ブランチを使用する。寸法は無料の`Images.info()`から実データを検査し、3秒の上限・失敗・Bindingなしでは省略する。透過情報は返さない。認証発行だけでは保存結果を返さない。
