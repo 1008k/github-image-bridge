@@ -134,10 +134,9 @@ APIから直接アップロードする場合、`workersDev: true` だけでは�
 
 | ツール | 基本引数・動作 |
 | --- | --- |
-| `upload_github_image` | `repo, branch, path, file?`。添付は `openai/fileParams`（`file_id`、`download_url`）、file省略時は直接PUT用認証を発行 |
-| `import_github_image` | `repo, branch, path, url`。リダイレクト・追加認証なしの信頼できるHTTPS URL |
+| `upload_github_image` | `repo, branch, path`、任意の `file` または `url`。添付は `openai/fileParams`（`file_id`、`download_url`）。URLは信頼できる直接HTTPS URL（リダイレクト・追加認証なし）。両方省略時は直接PUT認証を発行、両方指定は拒否 |
 | `download_github_image` | `repo, path, ref?, metadata_only?, preview_width?`。ref省略時は既定ブランチ。通常は画像本体を返す |
-| `transform_github_image` | `repo, path, ref, output_path`。任意の `format`、`destination_repo`、`branch`。元画像を保持 |
+| `process_github_image` | `repo, path, ref, output_path`。任意の `format`、`destination_repo`、`branch`。元画像を保持 |
 
 ### GitHubへの画像追加
 
@@ -209,3 +208,7 @@ npm run check
 失敗時は同じコミットを使用するため、元のWorkflow runを再実行します。公開済み成果物とタグは上書きしません。未公開のドラフトの成果物に不整合がある場合は、状態を確認してそのドラフトだけを削除し（タグは保持）、再実行します。
 
 SVGは元バイト列を保持した追加・取り込み・コピーとメタデータ取得に対応します。先頭8KiB以内の開始要素と名前空間による形式識別のみを行い、XMLの完全性や無害性は保証しません。信頼できるSVGを使用してください。変換・画像表示・寸法取得は対象外です。
+
+## v1からv2への移行
+
+`import_github_image` は同じ引数で `upload_github_image` に、`transform_github_image` は `process_github_image` に変更する。旧ツール名は登録しない。MCP URL・認証設定は変更不要。クライアントが古いツール一覧を保持している場合は更新または再接続する。
