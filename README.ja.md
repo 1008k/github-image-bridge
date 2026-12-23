@@ -103,13 +103,15 @@ Streamable HTTPとOAuthで接続します。画像の追加には、添付ファ
 
 | AIクライアント | カスタムリモートMCP | AIによるデプロイ | Image Bridgeの動作確認 |
 | --- | --- | --- | --- |
-| [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 確認済み | 全4ツール（v1.0.0〜） |
-| Muse | 対応 | 確認済み | 全4ツール（v1.0.0〜） |
-| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 | 3ツール確認済み（検証環境では直接PUT不可） |
+| [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 確認済み | 画像の追加・取得・変換を確認済み（v1.0.0〜） |
+| Muse | 対応 | 確認済み | 画像の追加・取得・変換を確認済み（v1.0.0〜） |
+| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 | URLからの追加・取得・変換を確認済み（直接PUT不可） |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | 対応（利用条件あり） | 未確認 | 一部確認（直接アップロード・画像表示未確認） |
-| [Grok](https://docs.grok.com/grok/connectors) | 対応 | 不可（検証環境にCloudflare操作手段なし） | 全4ツール（v1.2.0〜） |
+| [Grok](https://docs.grok.com/grok/connectors) | 対応 | 不可（検証環境にCloudflare操作手段なし） | 画像の追加・取得・変換を確認済み（v1.2.0〜） |
 
 利用可否はプラン・地域・アカウント設定などによって異なります。AIによるデプロイにはCLIまたはGitHub・Cloudflareの操作手段と利用者の認可が必要です。表のバージョンは最初に動作を確認したリリースです。[リリースノート](https://github.com/1008k/github-image-bridge/releases)も参照してください。
+
+表を含む動作確認結果はv1での実績です。v2のクライアント検証は未実施です。
 
 Claude：公開・非公開リポジトリへの取り込み、取得・表示（約500KB）、変換、SHAによる差し替え、別ブランチへの保存を確認済み。2MB超は未確認。直接PUTの認証発行は成功しましたが、検証環境ではWorkerの名前解決ができませんでした。
 
@@ -137,10 +139,9 @@ Gemini：接続、メタデータ取得、取り込み、変換、直接PUTの�
 
 | MCPツール | 機能 |
 | --- | --- |
-| `upload_github_image` | 添付画像・ローカル画像を保存（変換も可） |
-| `import_github_image` | HTTPS URLから追加（変換も可） |
+| `upload_github_image` | 添付・HTTPS URL・直接PUTから保存（変換も可） |
 | `download_github_image` | 画像・縮小プレビュー・メタデータを取得 |
-| `transform_github_image` | GitHub上の画像をコピー・変換して保存（別リポジトリも可）、または保存なしで変換結果を確認 |
+| `process_github_image` | GitHub上の画像をコピー・変換して保存（別リポジトリも可）、または保存なしで変換結果を確認 |
 
 AIに既存画像の差し替えを明示的に依頼すると、保存先ファイルの現在のGit blob SHAを取得し、`expected_blob_sha` に指定できます。
 

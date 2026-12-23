@@ -134,10 +134,9 @@ Use the MCP tool schemas for full arguments and [Cloudflare Images options](http
 
 | Tool | Basic arguments and behavior |
 | --- | --- |
-| `upload_github_image` | `repo, branch, path, file?`; attachment via `openai/fileParams` (`file_id`, `download_url`), or direct PUT grant without `file` |
-| `import_github_image` | `repo, branch, path, url`; trusted direct HTTPS URL, without redirects or additional authentication |
+| `upload_github_image` | `repo, branch, path`, optional `file` or `url`. Attachment via `openai/fileParams` (`file_id`, `download_url`); trusted direct HTTPS URL without redirects or additional authentication. Omit both for direct PUT; specifying both is rejected |
 | `download_github_image` | `repo, path, ref?, metadata_only?, preview_width?`; default branch if omitted; original image content unless metadata only or preview requested |
-| `transform_github_image` | `repo, path, ref, output_path`; optional `format`, `destination_repo`, `branch`; original preserved |
+| `process_github_image` | `repo, path, ref, output_path`; optional `transform`, `destination_repo`, `branch`; original preserved |
 
 ### Upload
 
@@ -148,7 +147,7 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
   curl --disable --fail --request PUT --header @- --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
 ```
 
-The signed grant fixes destination, transformation and replacement conditions. It is not strictly single-use; normal conflict checks apply. Request a fresh grant after expiry. Private raw GitHub URLs may fail because the PAT is never sent to URL imports; use the repository transform tool instead.
+The signed grant fixes destination, transformation, commit message and replacement conditions. It is not strictly single-use; normal conflict checks apply. Request a fresh grant after expiry. Private raw GitHub URLs may fail because the PAT is never sent to URL imports; use `process_github_image` instead.
 
 ### Download
 
@@ -156,13 +155,13 @@ Normal downloads return MCP image content, not a ChatGPT file ID. Visual support
 
 ### Transform
 
-Omit `format` and all transformation options to copy the original bytes (5 MB limit, no Images Binding required). For another repository, specify `destination_repo` and `branch`; otherwise `branch` defaults to `ref`. Both repositories must satisfy the owner allowlist and PAT permissions.
+Omit `transform` to copy the original bytes (5 MB limit, no Images Binding required). For another repository, specify `destination_repo` and `branch`; otherwise `branch` defaults to `ref`. Both repositories must satisfy the owner allowlist and PAT permissions.
 
-Transformations require the Images Binding and a PAT with Contents: Read and write. Upload and import also accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO, ICNS and SVG (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
+Transformations require the Images Binding and a PAT with Contents: Read and write for saves. Both upload and process accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO, ICNS and SVG (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
 
 ### Replace an existing image
 
-For visual review, set `preview_width` (1–2048 pixels) to return a reduced static WebP without upscaling; original metadata is retained and preview metadata is nested under `preview`. Do not combine with `metadata_only`. For a conversion preview, set `dry_run: true` and `format`, omitting all destination options including `output_path`. Both use Images Binding and consume transformation usage, without writing to GitHub. SVG is excluded.
+For visual review, set `preview_width` (1–2048 pixels) to return a reduced static WebP without upscaling; original metadata is retained and preview metadata is nested under `preview`. Do not combine with `metadata_only`. For a conversion preview, set `dry_run: true` and `transform`, omitting all destination options including `output_path`. Both use Images Binding and consume transformation usage, without writing to GitHub. SVG is excluded.
 
 All save operations accept an optional single-line `commit_message` (up to 500 UTF-16 code units). Omit it for the generated default. Never include credentials or signed URLs. Direct PUT binds the message to the signed grant; dry runs reject it.
 
@@ -207,3 +206,7 @@ After merging the version update, run [Release](https://github.com/1008k/github-
 If it fails, rerun the original workflow run to use the same commit. Published assets and tags are not overwritten. If an incomplete draft has inconsistent assets, inspect and remove only that unpublished draft (keep its tag), then rerun.
 
 SVG supports byte-preserving upload, import and copy, and metadata-only download. Use trusted SVG files: only the opening tag and namespace within the first 8 KiB are checked, not XML integrity or safety. SVG conversion, visual download and dimensions are unsupported.
+
+## Migrating from v1 to v2
+
+Replace `import_github_image` with `upload_github_image` using the same arguments, and `transform_github_image` with `process_github_image`, moving conversion options (including `format`) into `transform`. Old tool names are not registered. The MCP URL and authentication settings remain unchanged. Refresh or reconnect if your client caches the old tool list.

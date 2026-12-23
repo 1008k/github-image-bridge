@@ -23,18 +23,11 @@ export async function uploadGithubImage({ url, repo, path, branch, transform, ex
   const destination = { repo, path, branch, expected_blob_sha, commit_message };
   const { allowedOwners, token, maxBytes } = validateUpload({ ...destination, transform }, env);
   const source = await read(url, { maxBytes });
-  if (transform !== undefined) {
-    const image = await convertImage(source, transform, env);
-    const [result, dimensions] = await Promise.all([
-      upload(image, { path, repo, branch, allowedOwners, token, expected_blob_sha, commit_message }),
-      imageDimensions(image, env)
-    ]);
-    return { ...result, ...conversionStats(source, image), ...dimensions };
-  }
-  validateDestination(source, { path, repo, branch, allowedOwners, expected_blob_sha, commit_message });
+  const image = transform === undefined ? source : await convertImage(source, transform, env);
+  validateDestination(image, { ...destination, allowedOwners });
   const [result, dimensions] = await Promise.all([
-    upload(source, { path, repo, branch, allowedOwners, token, expected_blob_sha, commit_message }),
-    imageDimensions(source, env)
+    upload(image, { ...destination, allowedOwners, token }),
+    imageDimensions(image, env)
   ]);
-  return { ...result, ...dimensions };
+  return { ...result, ...(transform === undefined ? {} : conversionStats(source, image)), ...dimensions };
 }

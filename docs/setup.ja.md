@@ -134,10 +134,9 @@ APIから直接アップロードする場合、`workersDev: true` だけでは�
 
 | ツール | 基本引数・動作 |
 | --- | --- |
-| `upload_github_image` | `repo, branch, path, file?`。添付は `openai/fileParams`（`file_id`、`download_url`）、file省略時は直接PUT用認証を発行 |
-| `import_github_image` | `repo, branch, path, url`。リダイレクト・追加認証なしの信頼できるHTTPS URL |
+| `upload_github_image` | `repo, branch, path`、任意の `file` または `url`。添付は `openai/fileParams`（`file_id`、`download_url`）。URLは信頼できる直接HTTPS URL（リダイレクト・追加認証なし）。両方省略時は直接PUT認証を発行、両方指定は拒否 |
 | `download_github_image` | `repo, path, ref?, metadata_only?, preview_width?`。ref省略時は既定ブランチ。通常は画像本体を返す |
-| `transform_github_image` | `repo, path, ref, output_path`。任意の `format`、`destination_repo`、`branch`。元画像を保持 |
+| `process_github_image` | `repo, path, ref, output_path`。任意の `transform`、`destination_repo`、`branch`。元画像を保持 |
 
 ### GitHubへの画像追加
 
@@ -148,7 +147,7 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
   curl --disable --fail --request PUT --header @- --data-binary @"$IMAGE_PATH" "$UPLOAD_URL"
 ```
 
-保存先・変換・差し替え条件は署名で固定されます。厳密な一回限りではなく、通常の競合確認を適用します。期限切れなら再発行します。非公開GitHubのraw URLは取得できない場合があります。URL取り込みにはPATを送らないため、リポジトリ内の画像変換を利用してください。
+保存先・変換・コミットメッセージ・差し替え条件は署名で固定されます。厳密な一回限りではなく、通常の競合確認を適用します。期限切れなら再発行します。非公開GitHubのraw URLは取得できない場合があります。URL取り込みにはPATを送らないため、`process_github_image` を利用してください。
 
 ### GitHub画像取得
 
@@ -156,13 +155,13 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
 
 ### GitHub画像コピー・変換
 
-`format` とすべての変換オプションを省略すると元バイト列を保持してコピーします（最大5MB、Images Binding不要）。別リポジトリへの保存は `destination_repo` と `branch` を指定します。同一リポジトリでは `branch` の既定値は `ref` です。取得元・保存先ともにOwner制限とPAT権限が適用されます。
+`transform` を省略すると元バイト列を保持してコピーします（最大5MB、Images Binding不要）。別リポジトリへの保存は `destination_repo` と `branch` を指定します。同一リポジトリでは `branch` の既定値は `ref` です。取得元・保存先ともにOwner制限とPAT権限が適用されます。
 
-変換にはImages BindingとContents: Read and writeのPATが必要です。追加・取り込み時も `transform` を指定できます。例：`{"format":"webp","width":1200,"quality":85}`。最終画像だけを保存し、変換失敗時は書き込みません。変換出力はWebP、AVIF、JPEG、PNG、GIF。通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS、SVG（最大5MB）、変換入力は最大20MB、出力は5MBです。拡張子と実形式は一致させます（APNGは.pngも可）。
+変換にはImages BindingとContents: Read and writeのPATが必要です。upload・processともに `transform` を指定できます。例：`{"format":"webp","width":1200,"quality":85}`。最終画像だけを保存し、変換失敗時は書き込みません。変換出力はWebP、AVIF、JPEG、PNG、GIF。通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS、SVG（最大5MB）、変換入力は最大20MB、出力は5MBです。拡張子と実形式は一致させます（APNGは.pngも可）。
 
 ### 既存画像の差し替え
 
-目視確認には `preview_width`（1〜2048px）を指定すると、拡大せず縮小したWebP静止画を返します。元画像のメタデータを保持し、プレビュー情報は `preview` に分離します。`metadata_only` との併用はできません。変換結果の確認には `dry_run: true` と `format` を指定し、`output_path` を含む保存先指定を省略します。どちらもImages Bindingの変換利用枠を消費しますが、GitHubへの書き込みは行いません。SVGは対象外です。
+目視確認には `preview_width`（1〜2048px）を指定すると、拡大せず縮小したWebP静止画を返します。元画像のメタデータを保持し、プレビュー情報は `preview` に分離します。`metadata_only` との併用はできません。変換結果の確認には `dry_run: true` と `transform` を指定し、`output_path` を含む保存先指定を省略します。どちらもImages Bindingの変換利用枠を消費しますが、GitHubへの書き込みは行いません。SVGは対象外です。
 
 保存系ツールでは任意の `commit_message`（1行、最大500 UTF-16コード単位）を指定できます。省略時は自動生成します。認証情報や署名付きURLは含めないでください。直接PUTでは署名対象となり、dry_runでは指定できません。
 
@@ -209,3 +208,7 @@ npm run check
 失敗時は同じコミットを使用するため、元のWorkflow runを再実行します。公開済み成果物とタグは上書きしません。未公開のドラフトの成果物に不整合がある場合は、状態を確認してそのドラフトだけを削除し（タグは保持）、再実行します。
 
 SVGは元バイト列を保持した追加・取り込み・コピーとメタデータ取得に対応します。先頭8KiB以内の開始要素と名前空間による形式識別のみを行い、XMLの完全性や無害性は保証しません。信頼できるSVGを使用してください。変換・画像表示・寸法取得は対象外です。
+
+## v1からv2への移行
+
+`import_github_image` は同じ引数で `upload_github_image` に、`transform_github_image` は `process_github_image` に変更し、`format` を含む変換オプションを `transform` にまとめる。旧ツール名は登録しない。MCP URL・認証設定は変更不要。クライアントが古いツール一覧を保持している場合は更新または再接続する。
