@@ -102,7 +102,7 @@ Specify the repository, working branch and image paths you want to use. See [too
 
 ## Client compatibility
 
-Connect using Streamable HTTP and OAuth. Clients can upload images via attachments (`openai/fileParams`), send binary files over HTTPS PUT, or import images from URLs. Image generation and visual review depend on client capabilities; visual review requires MCP image content support.
+Connect using Streamable HTTP with OAuth or an optional fixed Bearer token. Clients can upload images via attachments (`openai/fileParams`), send binary files over HTTPS PUT, or import images from URLs. Image generation and visual review depend on client capabilities; visual review requires MCP image content support.
 
 | AI client | Custom remote MCP | AI-assisted deployment | Image Bridge verification |
 | --- | --- | --- | --- |

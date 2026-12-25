@@ -5,7 +5,7 @@
 ## 利用条件
 
 - GitHubアカウントとCloudflareアカウント（Workers、KV、Images、Rate Limiting Binding）。
-- Streamable HTTPとOAuthに対応するリモートMCPクライアント。添付ファイルからの追加には `openai/fileParams` が必要です。HTTPS URLからの追加は標準のMCPツール引数で利用できます。ローカル画像の直接転送にはバイナリをHTTPS PUTで送信できる実行環境が必要です。
+- Streamable HTTPとOAuthまたはBearerヘッダーの設定に対応するリモートMCPクライアント。添付ファイルからの追加には `openai/fileParams` が必要です。HTTPS URLからの追加は標準のMCPツール引数で利用できます。ローカル画像の直接転送にはバイナリをHTTPS PUTで送信できる実行環境が必要です。
 - CLIで導入する場合はGit、Node.js 22以降、npm。
 
 単一利用者向けのセルフホスト型サーバーで、利用量や機能によってCloudflareの[Workers](https://developers.cloudflare.com/workers/platform/pricing/)・[Images](https://developers.cloudflare.com/images/pricing/)などの料金が発生する場合があります。
@@ -111,7 +111,7 @@ npx cf auth whoami
 npm run deploy
 ```
 
-既存環境に新しいKVを作成しないでください。必要ならデプロイ前にローカル設定に既存KVのIDを指定します。更新後は既存OAuth KV・4つのSecretが維持されることを確認してください。従来の読み取り・書き込みスコープで認可したクライアントは再接続・再認可が必要です。接続キーとPATはそのまま利用できます。デプロイ後はMCPクライアントのツール定義を更新します。新しい引数が反映されない場合は、必要に応じて再接続・再登録し、既存の接続キーを使用してください。画像取得と利用する操作を作業ブランチで確認します。
+既存環境に新しいKVを作成しないでください。必要ならデプロイ前にローカル設定に既存KVのIDを指定します。更新後は既存OAuth KVと設定済みの全Secret（任意のAPIトークンを含む）が維持されることを確認してください。CLIで任意のSecretが失われた場合は、ダッシュボードで安全に再設定してから固定Bearer接続を確認してください。従来の読み取り・書き込みスコープで認可したクライアントは再接続・再認可が必要です。接続キーとPATはそのまま利用できます。デプロイ後はMCPクライアントのツール定義を更新します。新しい引数が反映されない場合は、必要に応じて再接続・再登録し、既存の接続キーを使用してください。画像取得と利用する操作を作業ブランチで確認します。
 
 ## 手動セットアップ・復旧
 
@@ -132,7 +132,7 @@ npx cf build
 
 APIから直接アップロードする場合、`workersDev: true` だけでは公開ルートが有効になりません。アカウントのworkers.devサブドメインを確認し、`POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` に `{"enabled":true}` を送信してWorkerの公開ルートを有効にします。
 
-`PUT /accounts/{account_id}/workers/scripts/{script_name}` で更新する場合は、multipartアップロードのmetadataに `"keep_bindings": ["secret_text"]` を指定し、既存の4つのSecretを維持します。既存OAuth KVのIDとImages・Rate Limit Bindingもmetadataに指定してください。Secretの保持指定を省略すると設定が失われる可能性があります。更新後は `/health` の `version` と認可済みMCPクライアントからの画像取得を確認します。[Workerアップロードのmetadata仕様](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/)を参照してください。
+`PUT /accounts/{account_id}/workers/scripts/{script_name}` で更新する場合は、multipartアップロードのmetadataに `"keep_bindings": ["secret_text"]` を指定し、既存の全Secretを維持します。既存OAuth KVのIDとImages・Rate Limit Bindingもmetadataに指定してください。Secretの保持指定を省略すると設定が失われる可能性があります。更新後は `/health` の `version` と認可済みMCPクライアントからの画像取得を確認します。[Workerアップロードのmetadata仕様](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/)を参照してください。
 
 ## 使い方
 
