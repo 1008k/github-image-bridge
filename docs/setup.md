@@ -84,7 +84,7 @@ Start with a download, then test URL imports, file uploads (if supported), and t
 
 See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
 
-For custom HTTP clients and scripts, use a User-Agent such as `GitHub-Image-Bridge/2.1.0` with the deployed version, or `GitHub-Image-Bridge` if unknown. If HTTP 403 occurs, investigate the rejection rather than disabling Cloudflare security features.
+For custom HTTP clients and scripts, set a descriptive `User-Agent`, such as `GitHub-Image-Bridge/<version>` (using the deployed version) or `GitHub-Image-Bridge` if the version is unknown. An HTTP 403 response does not necessarily indicate a User-Agent issue; check the Cloudflare security events and other access restrictions before changing security settings.
 
 ### Optional fixed Bearer authentication
 

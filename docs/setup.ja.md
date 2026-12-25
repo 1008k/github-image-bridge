@@ -84,7 +84,7 @@ AIエージェントに登録を依頼する場合も、接続キーは認可画
 
 バージョン別の動作確認状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
 
-独自HTTPクライアントやスクリプトから接続する場合は、`User-Agent: GitHub-Image-Bridge/2.1.0` のようにデプロイ済みバージョンを指定することを推奨します。バージョンが不明なら `GitHub-Image-Bridge` のみで構いません。HTTP 403が返る場合は拒否原因を確認し、Cloudflareのセキュリティ機能を安易に無効化しないでください。
+独自HTTPクライアントやスクリプトから接続する場合は、`User-Agent: GitHub-Image-Bridge/<version>` のようにデプロイ済みバージョンを含めた識別可能な値を指定することを推奨します。バージョンが不明なら `GitHub-Image-Bridge` のみでも構いません。HTTP 403の原因がUser-Agentとは限らないため、セキュリティ設定を変更する前にCloudflareのセキュリティイベントやアクセス制限を確認してください。
 
 ### 固定Bearer認証（任意）
 
