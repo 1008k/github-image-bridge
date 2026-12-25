@@ -31,9 +31,10 @@ AIクライアントとGitHub間の画像転送・基本的な最適化を、手
 
 ## 3. セキュリティ・制約
 
-- Workers + KV + Images + Fine-grained PAT。設定の正本は`cloudflare.config.ts`、バンドル設定は`wrangler.config.ts`。4つの文字列設定はSecret Bindingとして外部管理する。
+- Workers + KV + Images + Fine-grained PAT。設定の正本は`cloudflare.config.ts`、バンドル設定は`wrangler.config.ts`。必須の4つの文字列設定と任意の`MCP_API_TOKEN`はSecret Bindingとして外部管理する。
 - `GITHUB_ALLOWED_OWNERS`でOwnerを限定する（公開リポジトリはPAT選択範囲外でも取得可能なため）。PATは必要なリポジトリ・Contents権限に限定する。
 - OAuth Providerで`mcp:access`を認可し、接続キーは空白を除く印字可能ASCII32〜256文字、256bit相当の乱数を推奨する。設定不足・旧スコープ・旧認可バージョン・キー変更前のトークンは拒否する。独立したOAuth KVとRate Limiting Bindingを使用し、認可画面の日英対応・誤入力時の同意トランザクション更新・試行制限を維持する。
+- 非対話環境向けに任意の`MCP_API_TOKEN`（`gib_`と256bit乱数の小文字16進表記64文字）を設定できる。`/mcp`のBearerヘッダーだけで認証し、未設定・不正設定では無効。専用接頭辞の不正試行はOAuthとは別のレート制限キーで拒否し、正常なOAuth通信を制限しない。認証後のMCPハンドラーとGitHub操作制約は共通。固定トークンに有効期限はなく、変更・削除で以後のMCP認証を失効させる。発行済みPUT認証は従来の300秒の制約に従う。
 - URL入力は信頼できるHTTPSのみ。内部・ローカルホスト名、IPリテラル、認証情報付きURL、特殊ポート、リダイレクトを拒否する。DNS解決先のIPは検証しない（認証済み個人利用の前提）。未確認URLの自動取得は禁止。追加認証ヘッダー・GitHub PATはURL取得に送信しない。
 - 通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS、SVG、最大5,000,000バイト。拡張子と形式を照合する（APNGは.apng/.png、JPEGは.jpg/.jpeg）。変換入力20,000,000バイト、出力5,000,000バイト。出力形式はWebP、AVIF、JPEG、PNG、GIF。対応入力・オプションの挙動・数値制約はCloudflare Imagesに準拠し、MCPは型・構造・出力形式を検証する。
 - 認証情報・署名付きURLをログへ出さない。`main`指定はコードで禁止していないため、作業ブランチを明示する。

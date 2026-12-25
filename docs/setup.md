@@ -5,7 +5,7 @@
 ## Requirements
 
 - Your own GitHub and Cloudflare accounts, with Workers, KV, Images and Rate Limiting bindings available.
-- A remote MCP client supporting Streamable HTTP and OAuth. File attachments require client support for `openai/fileParams`; direct HTTPS URL imports use ordinary MCP tool arguments. Local binary uploads require a client capable of sending raw bytes over HTTPS PUT.
+- A remote MCP client supporting Streamable HTTP with OAuth or custom Bearer headers. File attachments require client support for `openai/fileParams`; direct HTTPS URL imports use ordinary MCP tool arguments. Local binary uploads require a client capable of sending raw bytes over HTTPS PUT.
 - Git, Node.js 22 or later, and npm for CLI installation.
 
 This server is intended for a single user per deployment, not a shared hosted service. Cloudflare usage may incur charges; see [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Images pricing](https://developers.cloudflare.com/images/pricing/).
@@ -84,6 +84,12 @@ Start with a download, then test URL imports, file uploads (if supported), and t
 
 See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
 
+### Optional fixed Bearer authentication
+
+For non-interactive clients without OAuth, add a Worker secret named `MCP_API_TOKEN`. Use `gib_` followed by 64 lowercase hexadecimal characters generated from 32 cryptographically random bytes. Generate it securely and store it in the Cloudflare dashboard and the client's secret storage, separately from the connection key.
+
+Use the same Streamable HTTP `/mcp` endpoint with the header `Authorization: Bearer <API_TOKEN>`. This is distinct from the OAuth connection key and temporary PUT token. OAuth remains the default when unset. The fixed token does not expire; rotate or remove it immediately if exposed. Previously issued PUT grants remain valid for up to 300 seconds. Preserve the optional secret when updating.
+
 ## Updating
 
 New [GitHub releases](https://github.com/1008k/github-image-bridge/releases) do not automatically update your deployed Worker. To receive release notifications, select **Watch → Custom → Releases** on GitHub. Read the release notes before updating. Compare the deployed `version` from `/health` with the latest stable release; if the response is plain `ok`, the exact version is not available.
@@ -105,7 +111,7 @@ npx cf auth whoami
 npm run deploy
 ```
 
-Do not provision a replacement KV for an existing instance. If necessary, set its existing namespace ID in the local configuration before deploying. After updating, verify that the OAuth KV and four secrets are retained. Clients authorized with the former read/write scopes must reconnect and authorize again; the existing connection key and PAT can be reused. After deployment, refresh the MCP tool definitions in the client. If new arguments are still missing, reconnect or re-register the MCP server if necessary; reuse the existing connection key. Verify a download and the workflows you use on a working branch.
+Do not provision a replacement KV for an existing instance. If necessary, set its existing namespace ID in the local configuration before deploying. After updating, verify that the OAuth KV and all configured secrets, including the optional API token, are retained. If the CLI removes the optional secret, restore it securely in the dashboard before testing fixed Bearer access. Clients authorized with the former read/write scopes must reconnect and authorize again; the existing connection key and PAT can be reused. After deployment, refresh the MCP tool definitions in the client. If new arguments are still missing, reconnect or re-register the MCP server if necessary; reuse the existing connection key. Verify a download and the workflows you use on a working branch.
 
 ## Manual setup and recovery
 
@@ -126,7 +132,7 @@ For a local build, use `.cloudflare/output/v1/workers/default/worker.config.json
 
 For direct script uploads, explicitly enable the Worker's workers.dev route using `POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` with `{"enabled":true}`; `workersDev: true` in the build configuration does not itself activate the route when using the API directly. Ensure the account's workers.dev subdomain already exists.
 
-When updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, include `"keep_bindings": ["secret_text"]` in the multipart upload metadata to retain all four existing secrets. Supply the existing OAuth KV namespace ID and required Images and Rate Limit bindings in the upload metadata. Omitting secret retention may remove the secrets. Check the deployed `version` via `/health` and confirm an already authorized MCP client can still download after the update. See the [Worker upload metadata reference](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/).
+When updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, include `"keep_bindings": ["secret_text"]` in the multipart upload metadata to retain all existing secrets. Supply the existing OAuth KV namespace ID and required Images and Rate Limit bindings in the upload metadata. Omitting secret retention may remove the secrets. Check the deployed `version` via `/health` and confirm an already authorized MCP client can still download after the update. See the [Worker upload metadata reference](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/).
 
 ## Tools
 
