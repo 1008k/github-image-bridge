@@ -46,7 +46,7 @@ AIクライアントとGitHub間の画像転送・基本的な最適化を、手
 
 ## 5. 配布・運用
 
-`package.json`をバージョンの正本とし、`/health`は設定・originの検証後、HTTP 200で`status: ok`と`version`を返す。`main`のRelease Workflowを手動実行し、テスト・ビルド済みバンドル、設定、ライセンス、SHA-256チェックサムを正式リリースに添付する。利用者固有設定は含めず、最新成果物と`package.json`を`dist`に配置する。`main`に生成物を含めず、公開済みタグ・成果物は上書きしない。導入・更新は[セットアップガイド](setup.ja.md)、新規要件はIssueで扱う。
+`package.json`をバージョンの正本とし、`/health`は設定・originの検証後、HTTP 200で`status: ok`と`version`を返す。`main`のRelease Workflowを手動実行し、テスト・ビルド済みバンドル、設定、ライセンス、SHA-256チェックサムを正式リリースに添付する。利用者固有設定は含めず、最新成果物と`package.json`を`dist`に配置する。`main`に生成物を含めず、公開済みタグ・成果物は上書きしない。正式リリースとdistへの配置が成功した後、同じRelease WorkflowのRegistryジョブがGitHub OIDCで公式MCP Registryの同名メタデータを更新する。バージョンはpackage.jsonと公開タグに一致させ、登録済みの同一内容はスキップする。異なる内容・不明な応答・新しい登録がある場合は停止する。更新結果は公開APIで確認し、失敗時はRegistryの状態を確認してから同じReleaseを再実行する。利用者のWorkerは更新しない。導入・更新は[セットアップガイド](setup.ja.md)、新規要件はIssueで扱う。
 
 ## 6. 完了条件
 
