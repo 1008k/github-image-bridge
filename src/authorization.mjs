@@ -35,3 +35,19 @@ export function serverOrigin(env) {
   } catch {}
   return null;
 }
+
+const apiTokenPattern = /^gib_[a-f0-9]{64}$/;
+
+// null means this request belongs to the existing OAuth flow.
+export async function authorizeApiToken(req, env) {
+  if (new URL(req.url).pathname !== "/mcp") return null;
+  const token = /^Bearer (gib_.*)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
+  if (!token) return null;
+  if (apiTokenPattern.test(env.MCP_API_TOKEN ?? "") && apiTokenPattern.test(token) &&
+      await verifyAccessSecret(token, env.MCP_API_TOKEN)) return true;
+  const { success } = await env.AUTH_RATE_LIMIT.limit({ key: "api-token" });
+  return new Response("Invalid API token", { status: success ? 401 : 429, headers: {
+    "cache-control": "no-store",
+    ...(success ? { "WWW-Authenticate": 'Bearer error="invalid_token"' } : { "retry-after": "60" })
+  } });
+}

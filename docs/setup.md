@@ -84,6 +84,12 @@ Start with a download, then test URL imports, file uploads (if supported), and t
 
 See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
 
+### Optional fixed Bearer authentication
+
+For non-interactive clients without OAuth, add a Worker secret named `MCP_API_TOKEN`. Use `gib_` followed by 64 lowercase hexadecimal characters generated from 32 cryptographically random bytes. Generate it securely and store it in the Cloudflare dashboard and the client's secret storage, separately from the connection key.
+
+Use the same Streamable HTTP `/mcp` endpoint with the header `Authorization: Bearer <API_TOKEN>`. This is distinct from the OAuth connection key and temporary PUT token. OAuth remains the default when unset. The fixed token does not expire; rotate or remove it immediately if exposed. Previously issued PUT grants remain valid for up to 300 seconds. Preserve the optional secret when updating.
+
 ## Updating
 
 New [GitHub releases](https://github.com/1008k/github-image-bridge/releases) do not automatically update your deployed Worker. To receive release notifications, select **Watch → Custom → Releases** on GitHub. Read the release notes before updating. Compare the deployed `version` from `/health` with the latest stable release; if the response is plain `ok`, the exact version is not available.

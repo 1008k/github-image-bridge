@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canAccessMcp, authVersion, verifyAccessSecret, serverOrigin } from "../src/authorization.mjs";
+import { canAccessMcp, authVersion, verifyAccessSecret, serverOrigin, authorizeApiToken } from "../src/authorization.mjs";
 
 const env = { MCP_ACCESS_SECRET: "a".repeat(64), MCP_BASE_URL: "https://bridge.example.com" };
 
@@ -32,4 +32,28 @@ test("単一アクセススコープを許可し、旧スコープ・旧認証�
 test("サーバーURLはHTTPSのoriginのみ許可する", () => {
   assert.equal(serverOrigin(env), "https://bridge.example.com");
   for (const MCP_BASE_URL of [undefined, "http://bridge.example.com", "https://bridge.example.com/mcp", "https://user:pass@bridge.example.com", "https://bridge.example.com/?x=1"]) assert.equal(serverOrigin({ MCP_BASE_URL }), null);
+});
+
+test("固定APIトークンは明示設定時の /mcp に限定し、OAuthとは分離する", async () => {
+  const token = "gib_" + "a".repeat(64);
+  let attempts = 0;
+  const settings = { ...env, MCP_API_TOKEN: token, AUTH_RATE_LIMIT: {
+    async limit({ key }) { assert.equal(key, "api-token"); return { success: ++attempts < 5 }; }
+  } };
+  const request = (value, path = "/mcp") => new Request(env.MCP_BASE_URL + path, {
+    headers: value ? { authorization: "Bearer " + value } : {}
+  });
+  assert.equal(await authorizeApiToken(request(token), settings), true);
+  assert.equal(await authorizeApiToken(request(token, "/authorize"), settings), null);
+  assert.equal(await authorizeApiToken(request(token, "/upload"), settings), null);
+  assert.equal(await authorizeApiToken(request(null, "/mcp?token=" + token), settings), null);
+  assert.equal(await authorizeApiToken(request("oauth-access-token"), settings), null);
+  assert.equal(await authorizeApiToken(request(env.MCP_ACCESS_SECRET), settings), null);
+  assert.equal(attempts, 0);
+  for (const configured of [undefined, "invalid", "gib_" + "b".repeat(64)]) {
+    assert.equal((await authorizeApiToken(request(token), {...settings, MCP_API_TOKEN: configured})).status, 401);
+  }
+  assert.equal((await authorizeApiToken(request("gib_invalid"), settings)).status, 401);
+  assert.equal((await authorizeApiToken(request("gib_invalid"), settings)).status, 429);
+  assert.equal(await authorizeApiToken(request(token), settings), true);
 });

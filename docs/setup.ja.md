@@ -84,6 +84,12 @@ AIエージェントに登録を依頼する場合も、接続キーは認可画
 
 バージョン別の動作確認状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
 
+### 固定Bearer認証（任意）
+
+OAuthを利用できない非対話環境では、WorkerのSecretに `MCP_API_TOKEN` を追加できます。形式は `gib_` に暗号学的乱数32バイトの小文字16進表記（64文字）を続けたものです。安全な端末で生成し、CloudflareダッシュボードとクライアントのSecret管理に登録します。既存の接続キーとは別の値を使います。
+
+Streamable HTTPの接続先は同じ `/mcp` で、HTTPヘッダー `Authorization: Bearer <API_TOKEN>` を設定します。OAuthの接続キーやPUT用トークンとは別物です。未設定時はOAuthのみ。固定トークンに有効期限はないため、漏えい時は直ちに変更または削除してください。発行済みPUT認証は最大300秒有効です。更新時は任意のSecretも保持してください。
+
 ## 更新・運用
 
 [GitHub Releases](https://github.com/1008k/github-image-bridge/releases)で新しいバージョンが公開されても、Cloudflare上のWorkerは自動更新されません。GitHubの **Watch → Custom → Releases** でリリース通知を受け取れます。更新前にリリースノートを確認し、`/health` の `version` を最新の正式リリースと比較してください。テキスト `ok` の場合は正確なバージョンを取得できません。
