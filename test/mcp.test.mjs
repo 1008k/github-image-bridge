@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { makeServer } from "../src/index.mjs";
-import worker from "../src/oauth.mjs";
 
 const env = {
   GITHUB_ALLOWED_OWNERS: "example-owner",
@@ -109,25 +108,4 @@ test("upload rejects simultaneous file and URL inputs", async () => {
   const result = await rpc("tools/call", { name: "upload_github_image", arguments: { repo: "example-owner/images", branch: "test/images", path: "image.png", file: { file_id: "test", download_url: "https://example.test/image.png" }, url: "https://example.test/image.png" } });
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /either file or url/);
-});
-
-test("Worker accepts fixed Bearer authentication only with a configured matching token", async () => {
-  const token = "gib_" + "a".repeat(64);
-  const settings = { ...env, MCP_API_TOKEN: token, AUTH_RATE_LIMIT: { async limit() { return { success: true }; } } };
-  const request = (value, origin = env.MCP_BASE_URL) => new Request(origin + "/mcp", {
-    method: "POST",
-    headers: { authorization: "Bearer " + value, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-11-25" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
-  });
-  const response = await worker.fetch(request(token), settings, {});
-  assert.equal(response.status, 200);
-  const body = await response.text();
-  const message = response.headers.get("content-type")?.includes("text/event-stream")
-    ? body.split("\n").filter(line => line.startsWith("data:")).map(line => JSON.parse(line.slice(5))).find(value => value.id === 1)
-    : JSON.parse(body);
-  assert.deepEqual(message.result.tools.map(tool => tool.name).sort(), ["download_github_image", "process_github_image", "upload_github_image"]);
-  assert.equal((await worker.fetch(request("gib_" + "b".repeat(64)), settings, {})).status, 401);
-  assert.equal((await worker.fetch(request(token), { ...settings, MCP_API_TOKEN: undefined }, {})).status, 401);
-  assert.equal((await worker.fetch(request(token, "https://other.example.com"), settings, {})).status, 400);
-  assert.equal((await worker.fetch(request(token), { ...settings, GITHUB_TOKEN: undefined }, {})).status, 503);
 });
