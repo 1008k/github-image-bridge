@@ -84,6 +84,8 @@ AIエージェントに登録を依頼する場合も、接続キーは認可画
 
 バージョン別の動作確認状況は[リリースノート](https://github.com/1008k/github-image-bridge/releases)を参照してください。
 
+独自HTTPクライアントやスクリプトから接続する場合は、`User-Agent: GitHub-Image-Bridge/<version>` のようにデプロイ済みバージョンを含めた識別可能な値を指定することを推奨します。バージョンが不明なら `GitHub-Image-Bridge` のみでも構いません。HTTP 403の原因がUser-Agentとは限らないため、セキュリティ設定を変更する前にCloudflareのセキュリティイベントやアクセス制限を確認してください。
+
 ### 固定Bearer認証（任意）
 
 OAuthを利用できない非対話環境では、WorkerのSecretに `MCP_API_TOKEN` を追加できます。形式は `gib_` に暗号学的乱数32バイトの小文字16進表記（64文字）を続けたものです。安全な端末で生成し、CloudflareダッシュボードとクライアントのSecret管理に登録します。既存の接続キーとは別の値を使います。

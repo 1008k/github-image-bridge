@@ -84,6 +84,8 @@ Start with a download, then test URL imports, file uploads (if supported), and t
 
 See the [release notes](https://github.com/1008k/github-image-bridge/releases) for version-specific verification.
 
+For custom HTTP clients and scripts, set a descriptive `User-Agent`, such as `GitHub-Image-Bridge/<version>` (using the deployed version) or `GitHub-Image-Bridge` if the version is unknown. An HTTP 403 response does not necessarily indicate a User-Agent issue; check the Cloudflare security events and other access restrictions before changing security settings.
+
 ### Optional fixed Bearer authentication
 
 For non-interactive clients without OAuth, add a Worker secret named `MCP_API_TOKEN`. Use `gib_` followed by 64 lowercase hexadecimal characters generated from 32 cryptographically random bytes. Generate it securely and store it in the Cloudflare dashboard and the client's secret storage, separately from the connection key.
