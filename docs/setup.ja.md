@@ -167,11 +167,13 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
 
 変換にはImages BindingとContents: Read and writeのPATが必要です。upload・processともに `transform` を指定できます。例：`{"format":"webp","width":1200,"quality":85}`。最終画像だけを保存し、変換失敗時は書き込みません。変換出力はWebP、AVIF、JPEG、PNG、GIF。通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS、SVG（最大5MB）、変換入力は最大20MB、出力は5MBです。拡張子と実形式は一致させます（APNGは.pngも可）。
 
-### 既存画像の差し替え
+### プレビューとコミットメッセージ
 
 目視確認には `preview_width`（1〜2048px）を指定すると、拡大せず縮小したWebP静止画を返します。元画像のメタデータを保持し、プレビュー情報は `preview` に分離します。`metadata_only` との併用はできません。変換結果の確認には `dry_run: true` と `transform` を指定し、`output_path` を含む保存先指定を省略します。どちらもImages Bindingの変換利用枠を消費しますが、GitHubへの書き込みは行いません。SVGは対象外です。
 
 保存系ツールでは任意の `commit_message`（1行、最大500 UTF-16コード単位）を指定できます。省略時は自動生成します。認証情報や署名付きURLは含めないでください。直接PUTでは署名対象となり、dry_runでは指定できません。
+
+### 既存画像の差し替え
 
 書き込み先は既存ブランチ、既定は新規追加です。明示的な差し替え依頼がある場合だけ、保存先のパス・ブランチを指定した `download_github_image` の `metadata_only: true` またはGitHubのメタデータで現在の `blob_sha`（SHA-256ではない）を取得し、 `expected_blob_sha` に指定します。削除は不要です。未作成・競合・通常ファイル以外は拒否します。SHAを更新して自動再試行しないでください。
 
@@ -212,6 +214,8 @@ npm run check
 ### リリース（メンテナー向け）
 
 バージョン更新をマージし、公開するタイミングでmainの [Release](https://github.com/1008k/github-image-bridge/actions/workflows/release.yml) Workflowを手動実行します。バージョン入力は不要です。テスト・ビルド・リリースノートの生成・成果物付きReleaseの公開・最新Releaseの `dist` への反映を行います。
+
+正式Releaseと `dist` への反映が成功すると、同じWorkflowのRegistryジョブがGitHub OIDCで公式MCP Registryのメタデータを更新します。登録済みの同一内容はスキップし、内容の不一致・不明な応答・新しいバージョンがある場合は停止します。公開APIで更新を確認し、失敗時はRegistryの状態を確認してから同じReleaseを再実行します。
 
 失敗時は同じコミットを使用するため、元のWorkflow runを再実行します。公開済み成果物とタグは上書きしません。未公開のドラフトの成果物に不整合がある場合は、状態を確認してそのドラフトだけを削除し（タグは保持）、再実行します。
 

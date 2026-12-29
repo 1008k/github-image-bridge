@@ -167,11 +167,13 @@ Omit `transform` to copy the original bytes (5 MB limit, no Images Binding requi
 
 Transformations require the Images Binding and a PAT with Contents: Read and write for saves. Both upload and process accept optional `transform` with required `format`, e.g. `{"format":"webp","width":1200,"quality":85}`. Only the final image is saved; failed transformations do not write. Transformation output supports WebP, AVIF, JPEG, PNG and GIF. Ordinary transfers support PNG, WebP, JPEG, GIF, AVIF, APNG, ICO, ICNS and SVG (5 MB); conversion input up to 20 MB, output 5 MB. Format must match the extension (APNG may use .png or .apng).
 
-### Replace an existing image
+### Preview and commit options
 
 For visual review, set `preview_width` (1–2048 pixels) to return a reduced static WebP without upscaling; original metadata is retained and preview metadata is nested under `preview`. Do not combine with `metadata_only`. For a conversion preview, set `dry_run: true` and `transform`, omitting all destination options including `output_path`. Both use Images Binding and consume transformation usage, without writing to GitHub. SVG is excluded.
 
 All save operations accept an optional single-line `commit_message` (up to 500 UTF-16 code units). Omit it for the generated default. Never include credentials or signed URLs. Direct PUT binds the message to the signed grant; dry runs reject it.
+
+### Replace an existing image
 
 Writes target existing branches and create only by default. For explicitly requested replacements, retrieve the current `blob_sha` (not SHA-256) for the destination path and branch using `download_github_image` with `metadata_only: true` or GitHub metadata and pass it as `expected_blob_sha`. No deletion is needed. Missing files, conflicts and nonregular paths are rejected. Never refresh the SHA and retry automatically.
 
@@ -210,6 +212,8 @@ Update dependencies with npm and commit both `package.json` and `package-lock.js
 ### Release (maintainers)
 
 After merging the version update, run [Release](https://github.com/1008k/github-image-bridge/actions/workflows/release.yml) on `main` when ready. No version input is needed. The workflow tests, builds, publishes the release with generated notes and assets, and mirrors the latest release to `dist`.
+
+After the release and `dist` mirror succeed, the Registry job updates the official MCP Registry metadata via GitHub OIDC. Identical versions are skipped; mismatches, unexpected responses, or newer versions stop the job. Publication is verified through the public API. On failure, inspect the Registry state before rerunning the same release workflow.
 
 If it fails, rerun the original workflow run to use the same commit. Published assets and tags are not overwritten. If an incomplete draft has inconsistent assets, inspect and remove only that unpublished draft (keep its tag), then rerun.
 

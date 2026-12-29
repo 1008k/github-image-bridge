@@ -47,6 +47,9 @@ test("誤入力時は新しい同意ハンドルと選択状態を返し認可�
   const res=await defaultHandler.fetch(request("b".repeat(64)),env);
   assert.equal(res.status,400);
   assert.equal(res.headers.get("cache-control"),"no-store");
+  assert.equal(res.headers.get("x-frame-options"),"DENY");
+  assert.equal(res.headers.get("x-content-type-options"),"nosniff");
+  assert.equal(res.headers.get("content-security-policy"),"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
   assert.match(res.headers.get("set-cookie"),/__Host-consent=new/);
   const html=await res.text();
   assert.match(html,/value="new"/);
@@ -86,4 +89,18 @@ test("旧スコープをフォームに追加しても認可に含めない",asy
   const res=await defaultHandler.fetch(request(secret,["mcp:access","mcp:read","mcp:write","offline_access"]),env);
   assert.equal(res.status,302);
   assert.deepEqual(calls[1][1].scope,["mcp:access","offline_access"]);
+});
+
+test("404応答は言語設定に従い、charsetとcache-controlを返す",async()=>{
+  const ja=await defaultHandler.fetch(new Request("https://bridge.example.test/missing",{headers:{"accept-language":"ja-JP"}}),{});
+  assert.equal(ja.status,404);
+  assert.equal(ja.headers.get("content-type"),"text/plain; charset=utf-8");
+  assert.equal(ja.headers.get("cache-control"),"no-store");
+  assert.equal(await ja.text(),"見つかりません");
+
+  const en=await defaultHandler.fetch(new Request("https://bridge.example.test/missing",{headers:{"accept-language":"en"}}),{});
+  assert.equal(en.status,404);
+  assert.equal(en.headers.get("content-type"),"text/plain; charset=utf-8");
+  assert.equal(en.headers.get("cache-control"),"no-store");
+  assert.equal(await en.text(),"Not found");
 });

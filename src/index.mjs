@@ -113,13 +113,7 @@ const processFields = {
   commit_message: commitMessage
 };
 
-export const transformSchema = z.strictObject({
-  ...processFields,
-  ...conversionSchema.shape,
-  format: conversionSchema.shape.format.optional().describe("Omit for byte-preserving copy; required for conversion options")
-});
-
-const processSchema = z.strictObject({
+export const processSchema = z.strictObject({
   ...processFields,
   transform: conversionSchema.optional().describe("Omit to copy original bytes; specify format and optional conversion settings to transform")
 });

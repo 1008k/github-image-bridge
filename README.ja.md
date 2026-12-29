@@ -61,6 +61,7 @@ AIに依頼するだけで、リサイズ、WebP・AVIFへの変換、AIによ�
 | 記事のアイキャッチ・OGP画像 | 「この記事のアイキャッチを作って、1200×630pxのWebPに変換し、`articles/example-eyecatch.webp` を差し替えて」 |
 | 既存画像の確認 | 「`your-name/example` の `assets/logo.png` を取得して、見た目を確認して」 |
 | 透過素材の作成 | 「`assets/product.jpg` の背景を除去して `assets/product.png` に保存して」 |
+| ブランド素材の流用 | 「`assets/logo.png` を `your-name/another-project` の `feature/design` ブランチにコピーして」 |
 | Web上の画像を取り込む | 「このURLの画像を `assets/reference.png` に保存して」 |
 
 リポジトリ名、作業ブランチ、画像パスは実際の作業対象に置き換えてください。URL取り込みの条件は[ツールの使い方](docs/setup.ja.md#使い方)、画像変換の詳細は[Cloudflare Imagesの変換オプション](https://developers.cloudflare.com/images/optimization/features/)を参照してください。
