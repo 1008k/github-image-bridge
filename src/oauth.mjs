@@ -2,7 +2,7 @@ import OAuthProvider, { AuthorizationError, CimdFetchError } from "@cloudflare/w
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { makeServer } from "./index.mjs";
 import { handleDirectUpload, UPLOAD_PATH } from "./direct-upload.mjs";
-import { canAccessMcp, validAccessSecret, serverOrigin, authorizeApiToken } from "./authorization.mjs";
+import { canAccessMcp, authorizeApiToken, validateServerRequest } from "./authorization.mjs";
 
 import { consentHandler, consentLanguage, messages } from "./consent.mjs";
 
@@ -29,9 +29,8 @@ const apiHandler={
 };
 export default {
   async fetch(req, env, ctx) {
-    const base = serverOrigin(env);
-    if (!base || !validAccessSecret(env.MCP_ACCESS_SECRET) || !env.GITHUB_ALLOWED_OWNERS?.trim() || !/^github_pat_[^\s]+$/.test(env.GITHUB_TOKEN ?? "") || !env.AUTH_RATE_LIMIT) return new Response("Server configuration is incomplete", {status:503});
-    if (new URL(req.url).origin !== base) return new Response("Invalid server URL", {status:400});
+    const { base, response } = validateServerRequest(req, env);
+    if (response) return response;
     if (new URL(req.url).pathname === UPLOAD_PATH) return handleDirectUpload(req, env);
     const apiAuth = await authorizeApiToken(req, env);
     if (apiAuth === true) return handleMcp(req, env);

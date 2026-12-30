@@ -41,6 +41,11 @@ test("300秒の署名を発行し、認証情報はURLに含めず、直接PUT�
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("cache-control"), "no-store");
   assert.deepEqual(await res.json(), { commit_sha: "commit" });
+  const lowercase = await handleDirectUpload(request(grant, png, { headers: { authorization: "bearer " + grant.upload_token } }), env, {
+    now: () => now, upload: async () => ({ commit_sha: "commit-lower" })
+  });
+  assert.equal(lowercase.status, 200);
+  assert.deepEqual(await lowercase.json(), { commit_sha: "commit-lower" });
 });
 
 test("期限切れ・署名改ざん・認証情報の変更を拒否する", async () => {

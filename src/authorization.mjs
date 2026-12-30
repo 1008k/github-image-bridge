@@ -51,3 +51,14 @@ export async function authorizeApiToken(req, env) {
     ...(success ? { "WWW-Authenticate": 'Bearer error="invalid_token"' } : { "retry-after": "60" })
   } });
 }
+
+export function validateServerRequest(req, env) {
+  const base = serverOrigin(env);
+  if (!base || !validAccessSecret(env.MCP_ACCESS_SECRET) || !(env.GITHUB_ALLOWED_OWNERS ?? "").split(",").some(owner => owner.trim()) || !/^github_pat_[^\s]+$/.test(env.GITHUB_TOKEN ?? "") || !env.AUTH_RATE_LIMIT || !env.OAUTH_KV) {
+    return { response: new Response("Server configuration is incomplete", { status: 503, headers: { "cache-control": "no-store" } }) };
+  }
+  if (new URL(req.url).origin !== base) {
+    return { response: new Response("Invalid server URL", { status: 400, headers: { "cache-control": "no-store" } }) };
+  }
+  return { base };
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canAccessMcp, authVersion, verifyAccessSecret, serverOrigin, authorizeApiToken } from "../src/authorization.mjs";
+import { canAccessMcp, authVersion, verifyAccessSecret, serverOrigin, authorizeApiToken, validateServerRequest } from "../src/authorization.mjs";
 
 const env = { MCP_ACCESS_SECRET: "a".repeat(64), MCP_BASE_URL: "https://bridge.example.com" };
 
@@ -56,4 +56,26 @@ test("固定APIトークンは明示設定時の /mcp に限定し、OAuthとは
   assert.equal((await authorizeApiToken(request("gib_invalid"), settings)).status, 401);
   assert.equal((await authorizeApiToken(request("gib_invalid"), settings)).status, 429);
   assert.equal(await authorizeApiToken(request(token), settings), true);
+});
+
+test("起動時設定チェックはOAUTH_KV欠落・空Owner・origin不一致を拒否する", () => {
+  const validEnv = {
+    ...env,
+    GITHUB_ALLOWED_OWNERS: "example-owner",
+    GITHUB_TOKEN: "github_pat_test",
+    AUTH_RATE_LIMIT: { async limit() { return { success: true }; } },
+    OAUTH_KV: {}
+  };
+  for (const broken of [
+    { ...validEnv, OAUTH_KV: undefined },
+    { ...validEnv, GITHUB_ALLOWED_OWNERS: " , " }
+  ]) {
+    const { response } = validateServerRequest(new Request(env.MCP_BASE_URL + "/health"), broken);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+  const wrongOrigin = validateServerRequest(new Request("https://other.example.com/health"), validEnv);
+  assert.equal(wrongOrigin.response.status, 400);
+  assert.equal(wrongOrigin.response.headers.get("cache-control"), "no-store");
+  assert.deepEqual(validateServerRequest(new Request(env.MCP_BASE_URL + "/health"), validEnv), { base: env.MCP_BASE_URL });
 });

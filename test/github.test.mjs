@@ -54,6 +54,8 @@ test("不正な保存先・形式・ブランチ・Ownerは通信前に拒否す
     ...paths.map(path => [{ path }, /Invalid image path/]),
     [{ path: "icons/icon@2x.webp" }, /does not match the file extension/],
     [{ branch: "" }, /Invalid GitHub branch/],
+    [{ branch: "feature." }, /Invalid GitHub branch/],
+    [{ branch: "feature.lock" }, /Invalid GitHub branch/],
     [{ repo: "other/images" }, /owner is not allowed/],
     [{ allowedOwners: undefined }, /owner is not allowed/]
   ]) {

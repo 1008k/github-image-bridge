@@ -63,7 +63,7 @@ const reply = (body, status = 200, headers = {}) => Response.json(body, { status
 export async function handleDirectUpload(req, env, { now = Date.now, upload } = {}) {
   if (req.method !== "PUT") return reply({ error: "Method not allowed" }, 405, { allow: "PUT" });
   const authorization = req.headers.get("authorization") ?? "";
-  const grant = await verifyUpload(authorization.startsWith("Bearer ") ? authorization.slice(7) : "", env, now());
+  const grant = await verifyUpload(/^Bearer (.+)$/i.exec(authorization)?.[1] ?? "", env, now());
   if (!grant) return reply({ error: "Invalid or expired upload authorization" }, 401);
   try {
     const { success } = await env.AUTH_RATE_LIMIT.limit({ key: "direct-upload" });
