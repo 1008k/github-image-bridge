@@ -60,7 +60,7 @@ Download the image for visual review, or request metadata only to check its form
 - **Create-only by default**: replacing an existing file requires explicitly passing its current Git blob SHA (`expected_blob_sha`).
 - **Scoped repository access**: both `GITHUB_ALLOWED_OWNERS` and your Fine-grained PAT permissions limit which repositories can be read or written.
 - **Self-hosted with no intermediate storage**: runs on your own Cloudflare account and commits only the final image directly to GitHub.
-- **Existing working branch only**: `main` is never selected automatically.
+- **Choose an existing branch**: no branch is created automatically. For same-repository processing, omitting the destination `branch` uses the source `ref`, including `main` if specified.
 
 ## Example prompts
 
