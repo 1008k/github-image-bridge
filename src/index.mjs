@@ -113,13 +113,7 @@ const processFields = {
   commit_message: commitMessage
 };
 
-export const transformSchema = z.strictObject({
-  ...processFields,
-  ...conversionSchema.shape,
-  format: conversionSchema.shape.format.optional().describe("Omit for byte-preserving copy; required for conversion options")
-});
-
-const processSchema = z.strictObject({
+export const processSchema = z.strictObject({
   ...processFields,
   transform: conversionSchema.optional().describe("Omit to copy original bytes; specify format and optional conversion settings to transform")
 });
@@ -165,6 +159,7 @@ export function makeServer(env) {
       if (preview_width !== undefined && metadata_only) throw new ImageBridgeError("preview_width cannot be combined with metadata_only");
       if (preview_width !== undefined && !env.IMAGES) throw new ImageBridgeError("Cloudflare Images binding is not configured");
       const image = await downloadGithubImage({ repo, path, ref }, env, { includeFileUrl: true });
+      if (preview_width !== undefined && image.format === "svg") throw new ImageBridgeError("SVG preview is not supported; use metadata_only=true", "UNSUPPORTED_FORMAT");
       const [metadata, dimensions] = await Promise.all([imageMetadata(image), imageDimensions(image, env)]);
       const preview = preview_width === undefined ? undefined : await convertImage(image, { format: "webp", width: preview_width, fit: "scale-down", anim: false }, env);
       const previewMetadata = preview ? { format: preview.format, size_bytes: preview.size_bytes, ...await imageDimensions(preview, env) } : undefined;

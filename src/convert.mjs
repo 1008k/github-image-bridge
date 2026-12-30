@@ -68,7 +68,7 @@ export async function convertImage(source, { format, quality, anim, ...transform
   if (!response.ok) throw new ImageBridgeError(`Image transformation failed: HTTP ${response.status}`, "TRANSFORM_FAILED", { http_status: response.status });
   const bytes = await readLimitedBytes(response, undefined, undefined, "Transformed image body read failed");
   const actualFormat = detectFormat(bytes);
-  if (actualFormat !== format) throw new ImageBridgeError("Transformed image format does not match the requested format");
+  if (actualFormat !== format && !(format === "png" && actualFormat === "apng")) throw new ImageBridgeError("Transformed image format does not match the requested format");
   const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
-  return { bytes, format, size_bytes: bytes.length, sha256 };
+  return { bytes, format: actualFormat, size_bytes: bytes.length, sha256 };
 }

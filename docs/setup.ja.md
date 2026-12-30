@@ -10,6 +10,14 @@
 
 単一利用者向けのセルフホスト型サーバーで、利用量や機能によってCloudflareの[Workers](https://developers.cloudflare.com/workers/platform/pricing/)・[Images](https://developers.cloudflare.com/images/pricing/)などの料金が発生する場合があります。
 
+### 導入方法の選び方
+
+| 方法 | 向いているケース | 必要なもの |
+| --- | --- | --- |
+| [AIエージェントによる導入](#aiエージェントによる導入) | 導入や更新をAIに任せたい | 利用者の認可を得たCLIまたはCloudflare API操作手段 |
+| [CLIでセットアップする](#cliでセットアップする) | 自分の端末からデプロイしたい | Git、Node.js 22以降、npm |
+| [API経由のデプロイ](#api経由のデプロイ) | ローカルビルドなしで公開成果物を配置したい | Cloudflare API操作手段とSHA-256検証手段 |
+
 ## AIエージェントによる導入
 
 接続・更新・新規導入のどれが必要か確認します。安全な端末でCLIを使うか、Cloudflare APIを利用できる場合は[API経由のデプロイ](#api経由のデプロイ)を選びます。どちらも使えない場合は利用者の端末での操作を案内します。接続キーを安全に生成・保存できる場合は登録し、そうでなければ後述の設定手順を案内します。PATやCloudflareの認証情報をチャットで求めず、完了報告にキーを表示しません。
@@ -56,7 +64,10 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 }
 ```
 
-実際のWorkerのHTTPS URL（パスなし）と許可Ownerのカンマ区切りリストを指定します。4項目ともSecret Bindingとして宣言しています。このファイルはGit管理対象外です。アクセスを制限し、デプロイと動作確認が完了したら削除してください。接続キーは今後のクライアント登録に備えて安全に保管します。PATはWorkerのSecretとして有効な状態を維持する必要がありますが、クライアント登録用に控えておく必要はありません。実際の値をコマンド引数やチャットに記録しないでください。既存Workerの変更はCloudflare Dashboardで安全に行えます。PATの漏えいが疑われる場合は失効させて再発行し、接続キーの漏えいが疑われる場合はキーを変更してクライアントを再認証してください。
+- **設定値**：`MCP_BASE_URL` には実際のWorkerのHTTPS URL（パスなし）、`GITHUB_ALLOWED_OWNERS` には許可Ownerのカンマ区切りリストを指定します。4項目ともSecret Bindingとして宣言しています。
+- **ファイルの取り扱い**：`secrets.deploy.json` はGit管理対象外です。アクセスを制限し、デプロイと動作確認が完了したら削除してください。実際の値をコマンド引数やチャットに記録しないでください。
+- **認証情報の保管**：接続キーは今後のクライアント登録に備えて安全に保管します。PATはWorkerのSecretとして有効な状態を維持する必要がありますが、クライアント登録用に控えておく必要はありません。
+- **変更・ローテーション**：既存Workerの変更はCloudflare Dashboardで安全に行えます。PATの漏えいが疑われる場合は失効させて再発行し、接続キーの漏えいが疑われる場合はキーを変更してクライアントを再認証してください。
 
 ### デプロイ
 
@@ -113,7 +124,12 @@ npx cf auth whoami
 npm run deploy
 ```
 
-既存環境に新しいKVを作成しないでください。必要ならデプロイ前にローカル設定に既存KVのIDを指定します。更新後は既存OAuth KVと設定済みの全Secret（任意のAPIトークンを含む）が維持されることを確認してください。CLIで任意のSecretが失われた場合は、ダッシュボードで安全に再設定してから固定Bearer接続を確認してください。従来の読み取り・書き込みスコープで認可したクライアントは再接続・再認可が必要です。接続キーとPATはそのまま利用できます。デプロイ後はMCPクライアントのツール定義を更新します。新しい引数が反映されない場合は、必要に応じて再接続・再登録し、既存の接続キーを使用してください。画像取得と利用する操作を作業ブランチで確認します。
+更新後は以下を確認してください。
+
+- **KVとSecretの保持**：既存環境に新しいKVを作成しないでください。必要ならデプロイ前にローカル設定に既存KVのIDを指定します。既存OAuth KVと設定済みの全Secret（任意の `MCP_API_TOKEN` を含む）が維持されていることを確認し、CLIで任意のSecretが失われた場合はダッシュボードで安全に再設定してから固定Bearer接続を確認してください。
+- **旧スコープの再認証**：従来の読み取り・書き込みスコープで認可したクライアントは再接続・再認可が必要です。接続キーとPATはそのまま利用できます。
+- **ツール定義の更新**：MCPクライアントのツール定義を更新します。新しい引数が反映されない場合は、必要に応じて再接続・再登録し、既存の接続キーを使用してください。
+- **動作確認**：画像取得と利用する操作を作業ブランチで確認します。
 
 ## 手動セットアップ・復旧
 
@@ -130,11 +146,10 @@ npm ci
 npx cf build
 ```
 
-ローカルビルドの場合は `.cloudflare/output/v1/workers/default/worker.config.json` とバンドル済みモジュール（エントリーポイント `.cloudflare/output/v1/workers/default/bundle/oauth.js`）を利用します。未バンドルのエントリーファイルだけでは動作しません。設定の正本は [cloudflare.config.ts](../cloudflare.config.ts) です。[CloudflareのBuild Output仕様](https://developers.cloudflare.com/cf/projects/)を参照し、独立したOAuth KV・Images・Rate Limit・公開URLと上記の4つのSecretを設定します。更新時は既存KVとSecretを維持してください。安全にバンドルを転送できない場合は利用者の端末でCLIを使用します。
-
-APIから直接アップロードする場合、`workersDev: true` だけでは公開ルートが有効になりません。アカウントのworkers.devサブドメインを確認し、`POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` に `{"enabled":true}` を送信してWorkerの公開ルートを有効にします。
-
-`PUT /accounts/{account_id}/workers/scripts/{script_name}` で更新する場合は、multipartアップロードのmetadataに `"keep_bindings": ["secret_text"]` を指定し、既存の全Secretを維持します。既存OAuth KVのIDとImages・Rate Limit Bindingもmetadataに指定してください。Secretの保持指定を省略すると設定が失われる可能性があります。更新後は `/health` の `version` と認可済みMCPクライアントからの画像取得を確認します。[Workerアップロードのmetadata仕様](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/)を参照してください。
+- **バンドル成果物**：ローカルビルドの場合は `.cloudflare/output/v1/workers/default/worker.config.json` とバンドル済みモジュール（エントリーポイント `.cloudflare/output/v1/workers/default/bundle/oauth.js`）を利用します。未バンドルのエントリーファイルだけでは動作しません。設定の正本は[cloudflare.config.ts](../cloudflare.config.ts)です。[CloudflareのBuild Output仕様](https://developers.cloudflare.com/cf/projects/)を参照してください。
+- **BindingとSecret**：独立したOAuth KV・Images・Rate Limit・公開URLと上記の4つのSecretを設定します。安全にバンドルを転送できない場合は利用者の端末でCLIを使用します。
+- **workers.devルートの有効化**：APIから直接アップロードする場合、`workersDev: true` だけでは公開ルートが有効になりません。アカウントのworkers.devサブドメインを確認し、`POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` に `{"enabled":true}` を送信して有効にします。
+- **更新時のSecret保持**：`PUT /accounts/{account_id}/workers/scripts/{script_name}` で更新する場合は、multipartアップロードのmetadataに `"keep_bindings": ["secret_text"]` を指定し、既存OAuth KVのIDとImages・Rate Limit Bindingも指定してください。Secretの保持指定を省略すると設定が失われる可能性があります。更新後は `/health` の `version` と認可済みMCPクライアントからの画像取得を確認します。[Workerアップロードのmetadata仕様](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/)を参照してください。
 
 ## 使い方
 
@@ -167,17 +182,25 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
 
 変換にはImages BindingとContents: Read and writeのPATが必要です。upload・processともに `transform` を指定できます。例：`{"format":"webp","width":1200,"quality":85}`。最終画像だけを保存し、変換失敗時は書き込みません。変換出力はWebP、AVIF、JPEG、PNG、GIF。通常転送はPNG、WebP、JPEG、GIF、AVIF、APNG、ICO、ICNS、SVG（最大5MB）、変換入力は最大20MB、出力は5MBです。拡張子と実形式は一致させます（APNGは.pngも可）。
 
-### 既存画像の差し替え
+### プレビューとコミットメッセージ
 
 目視確認には `preview_width`（1〜2048px）を指定すると、拡大せず縮小したWebP静止画を返します。元画像のメタデータを保持し、プレビュー情報は `preview` に分離します。`metadata_only` との併用はできません。変換結果の確認には `dry_run: true` と `transform` を指定し、`output_path` を含む保存先指定を省略します。どちらもImages Bindingの変換利用枠を消費しますが、GitHubへの書き込みは行いません。SVGは対象外です。
 
 保存系ツールでは任意の `commit_message`（1行、最大500 UTF-16コード単位）を指定できます。省略時は自動生成します。認証情報や署名付きURLは含めないでください。直接PUTでは署名対象となり、dry_runでは指定できません。
 
+### 既存画像の差し替え
+
 書き込み先は既存ブランチ、既定は新規追加です。明示的な差し替え依頼がある場合だけ、保存先のパス・ブランチを指定した `download_github_image` の `metadata_only: true` またはGitHubのメタデータで現在の `blob_sha`（SHA-256ではない）を取得し、 `expected_blob_sha` に指定します。削除は不要です。未作成・競合・通常ファイル以外は拒否します。SHAを更新して自動再試行しないでください。
+
+### 応答とエラー
 
 結果はMCPのテキスト・structuredContentまたは直接PUTのJSONで返します。ハッシュに加え、取得可能な場合は `width`・`height`（ピクセル）と `github_url` を返します。保存URLはコミットに固定し、取得できない場合は保存先ブランチを指します。透過情報は返しません。非公開画像にはGitHub権限が必要です。変換結果には元・変換後の容量と削減率を含みます。
 
 エラーにはメッセージとJSON詳細（`code`、取得可能な `http_status`・確認済み `current_blob_sha`）を含みます。SHAは上書きの承認ではありません。`GITHUB_WRITE_UNKNOWN` の場合は再試行前に保存先を確認してください。保存成功後に応答が読めない場合、未取得のcommit/blob SHAはnullになります。直接PUTは競合409、サイズ413、上流障害502、判別可能なタイムアウト504、入力不正400を返します。
+
+### SVG
+
+SVGは元バイト列を保持した追加・取り込み・コピーとメタデータ取得に対応します。先頭8KiB以内の開始要素と名前空間による形式識別のみを行い、XMLの完全性や無害性は保証しません。信頼できるSVGを使用してください。変換・画像表示・プレビュー・寸法取得は対象外です。
 
 ## トラブルシューティング
 
@@ -194,7 +217,7 @@ printf 'Authorization: Bearer %s\n' "$UPLOAD_TOKEN" | \
 | 保存先が既存またはblob SHA不一致 | 意図した差し替えか、保存先の現在のblob SHAを確認してから再試行 |
 | 再認証が必要 | OAuth KVのBinding、クライアントの接続状態 |
 
-認証情報や署名付きURLはログ、コマンド引数、リポジトリに記録せず、チャットへの貼り付けも避けてください。接続キーの受け渡しについては[AIエージェントに導入を依頼する](#aiエージェントによる導入)を参照してください。PATの権限は必要なリポジトリに限定してください。公開リポジトリはPATの選択範囲外でも読み取れる場合があるため、許可Ownerも限定してください。画像取得元URLはHTTPSに限定し、内部・ローカルホスト名、IPリテラル、リダイレクトなどを拒否しますが、DNS解決先の検証までは行いません。本サーバーを不特定多数向けに公開しないでください。
+認証情報や署名付きURLはログ、コマンド引数、リポジトリに記録せず、チャットへの貼り付けも避けてください。接続キーの受け渡しについては[AIエージェントによる導入](#aiエージェントによる導入)を参照してください。PATの権限は必要なリポジトリに限定してください。公開リポジトリはPATの選択範囲外でも読み取れる場合があるため、許可Ownerも限定してください。画像取得元URLはHTTPSに限定し、内部・ローカルホスト名、IPリテラル、リダイレクトなどを拒否しますが、DNS解決先の検証までは行いません。本サーバーを不特定多数向けに公開しないでください。
 
 ## 開発
 
@@ -211,11 +234,11 @@ npm run check
 
 ### リリース（メンテナー向け）
 
-バージョン更新をマージし、公開するタイミングでmainの [Release](https://github.com/1008k/github-image-bridge/actions/workflows/release.yml) Workflowを手動実行します。バージョン入力は不要です。テスト・ビルド・リリースノートの生成・成果物付きReleaseの公開・最新Releaseの `dist` への反映を行います。
+バージョン更新をマージし、公開するタイミングでmainの[Release](https://github.com/1008k/github-image-bridge/actions/workflows/release.yml) Workflowを手動実行します。バージョン入力は不要です。テスト・ビルド・リリースノートの生成・成果物付きReleaseの公開・最新Releaseの `dist` への反映を行います。
+
+正式Releaseと `dist` への反映が成功すると、同じWorkflowのRegistryジョブがGitHub OIDCで公式MCP Registryのメタデータを更新します。登録済みの同一内容はスキップし、内容の不一致・不明な応答・新しいバージョンがある場合は停止します。公開APIで更新を確認し、失敗時はRegistryの状態を確認してから同じReleaseを再実行します。再実行時に同一バージョンが登録済みでスキップされた場合は検証が自動再実行されないため、公開Registryで対象バージョンと `latest` の両方が一致しているか確認してください。
 
 失敗時は同じコミットを使用するため、元のWorkflow runを再実行します。公開済み成果物とタグは上書きしません。未公開のドラフトの成果物に不整合がある場合は、状態を確認してそのドラフトだけを削除し（タグは保持）、再実行します。
-
-SVGは元バイト列を保持した追加・取り込み・コピーとメタデータ取得に対応します。先頭8KiB以内の開始要素と名前空間による形式識別のみを行い、XMLの完全性や無害性は保証しません。信頼できるSVGを使用してください。変換・画像表示・寸法取得は対象外です。
 
 ## v1からv2への移行
 

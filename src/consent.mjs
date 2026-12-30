@@ -10,7 +10,8 @@ export const messages = {
     scopes: "アクセス権限", access: "GitHub Image Bridgeを利用する（GitHubの操作権限はPATに従います）", offline: "再接続せずに利用を続ける",
     connect: "接続する", cancel: "キャンセル", invalid: "接続キーが正しくありません。確認して再入力してください。",
     limited: "認証試行が多すぎます。時間をおいて再試行してください。", required: "アクセス権限は必須です。",
-    restart: "接続をやり直してください。", error: "OAuthリクエストが不正です。"
+    restart: "接続をやり直してください。", error: "OAuthリクエストが不正です。",
+    notFound: "見つかりません"
   },
   en: {
     title: "Allow this connection?", client: "Client", unknown: "Unverified client", redirect: "Redirect destination",
@@ -19,7 +20,8 @@ export const messages = {
     scopes: "Permissions", access: "Access GitHub Image Bridge (GitHub permissions follow the PAT)", offline: "Stay connected without signing in again",
     connect: "Connect", cancel: "Cancel", invalid: "Incorrect connection key. Check it and try again.",
     limited: "Too many attempts. Wait a moment and try again.", required: "Access permission is required.",
-    restart: "Start the connection again.", error: "Invalid OAuth request."
+    restart: "Start the connection again.", error: "Invalid OAuth request.",
+    notFound: "Not found"
   }
 };
 
@@ -98,6 +100,10 @@ ${scopes.map(x => x === "mcp:access" ? `<input type="hidden" name="scope" value=
 function consentPage(info, handle, lang, headers, options = {}, status = 200) {
   headers.set("content-type", "text/html; charset=utf-8");
   headers.set("cache-control", "no-store");
+  headers.set("x-frame-options", "DENY");
+  headers.set("x-content-type-options", "nosniff");
+  // Omit form-action so Chromium allows post-approval 302 redirects to dynamically registered OAuth client callback origins.
+  headers.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
   return new Response(consentHtml(info,handle,lang,options), {headers,status});
 }
 
@@ -139,6 +145,6 @@ export const consentHandler = {
       approved.headers.set("Location",redirectTo);
       return new Response(null,{status:302,headers:approved.headers});
     }
-    return new Response("見つかりません",{status:404});
+    return new Response(messages[lang].notFound, { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
   }
 };

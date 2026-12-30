@@ -109,3 +109,12 @@ test("upload rejects simultaneous file and URL inputs", async () => {
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /either file or url/);
 });
+
+test("download rejects preview_width for SVG with metadata_only guidance", async t => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>';
+  t.mock.method(globalThis, "fetch", async () => new Response(svg));
+  const result = await rpc("tools/call", { name: "download_github_image", arguments: { repo: "example-owner/images", path: "icon.svg", ref: "test/images", preview_width: 16 } });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /SVG preview is not supported; use metadata_only=true/);
+  assert.equal(JSON.parse(result.content[0].text.split("\n").at(-1)).code, "UNSUPPORTED_FORMAT");
+});
