@@ -215,7 +215,7 @@ npm run check
 
 バージョン更新をマージし、公開するタイミングでmainの [Release](https://github.com/1008k/github-image-bridge/actions/workflows/release.yml) Workflowを手動実行します。バージョン入力は不要です。テスト・ビルド・リリースノートの生成・成果物付きReleaseの公開・最新Releaseの `dist` への反映を行います。
 
-正式Releaseと `dist` への反映が成功すると、同じWorkflowのRegistryジョブがGitHub OIDCで公式MCP Registryのメタデータを更新します。登録済みの同一内容はスキップし、内容の不一致・不明な応答・新しいバージョンがある場合は停止します。公開APIで更新を確認し、失敗時はRegistryの状態を確認してから同じReleaseを再実行します。
+正式Releaseと `dist` への反映が成功すると、同じWorkflowのRegistryジョブがGitHub OIDCで公式MCP Registryのメタデータを更新します。登録済みの同一内容はスキップし、内容の不一致・不明な応答・新しいバージョンがある場合は停止します。公開APIで更新を確認し、失敗時はRegistryの状態を確認してから同じReleaseを再実行します。再実行時に同一バージョンが登録済みでスキップされた場合は検証が自動再実行されないため、公開Registryで対象バージョンと `latest` の両方が一致しているか確認してください。
 
 失敗時は同じコミットを使用するため、元のWorkflow runを再実行します。公開済み成果物とタグは上書きしません。未公開のドラフトの成果物に不整合がある場合は、状態を確認してそのドラフトだけを削除し（タグは保持）、再実行します。
 

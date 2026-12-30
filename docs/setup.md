@@ -213,7 +213,7 @@ Update dependencies with npm and commit both `package.json` and `package-lock.js
 
 After merging the version update, run [Release](https://github.com/1008k/github-image-bridge/actions/workflows/release.yml) on `main` when ready. No version input is needed. The workflow tests, builds, publishes the release with generated notes and assets, and mirrors the latest release to `dist`.
 
-After the release and `dist` mirror succeed, the Registry job updates the official MCP Registry metadata via GitHub OIDC. Identical versions are skipped; mismatches, unexpected responses, or newer versions stop the job. Publication is verified through the public API. On failure, inspect the Registry state before rerunning the same release workflow.
+After the release and `dist` mirror succeed, the Registry job updates the official MCP Registry metadata via GitHub OIDC. Identical versions are skipped; mismatches, unexpected responses, or newer versions stop the job. Publication is verified through the public API. On failure, inspect the Registry state before rerunning the same release workflow; if a rerun skips publication because the exact version already exists, verification does not run automatically, so confirm both the exact version and `latest` in the public Registry.
 
 If it fails, rerun the original workflow run to use the same commit. Published assets and tags are not overwritten. If an incomplete draft has inconsistent assets, inspect and remove only that unpublished draft (keep its tag), then rerun.
 

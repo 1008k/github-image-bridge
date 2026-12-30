@@ -49,7 +49,7 @@ test("誤入力時は新しい同意ハンドルと選択状態を返し認可�
   assert.equal(res.headers.get("cache-control"),"no-store");
   assert.equal(res.headers.get("x-frame-options"),"DENY");
   assert.equal(res.headers.get("x-content-type-options"),"nosniff");
-  assert.equal(res.headers.get("content-security-policy"),"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+  assert.equal(res.headers.get("content-security-policy"),"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
   assert.match(res.headers.get("set-cookie"),/__Host-consent=new/);
   const html=await res.text();
   assert.match(html,/value="new"/);

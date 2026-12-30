@@ -102,7 +102,8 @@ function consentPage(info, handle, lang, headers, options = {}, status = 200) {
   headers.set("cache-control", "no-store");
   headers.set("x-frame-options", "DENY");
   headers.set("x-content-type-options", "nosniff");
-  headers.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+  // Omit form-action so Chromium allows post-approval 302 redirects to dynamically registered OAuth client callback origins.
+  headers.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
   return new Response(consentHtml(info,handle,lang,options), {headers,status});
 }
 
