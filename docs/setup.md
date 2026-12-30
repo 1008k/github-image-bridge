@@ -10,6 +10,14 @@
 
 This server is intended for a single user per deployment, not a shared hosted service. Cloudflare usage may incur charges; see [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Images pricing](https://developers.cloudflare.com/images/pricing/).
 
+### Choose an installation path
+
+| Path | Best for | Requires |
+| --- | --- | --- |
+| [AI-assisted installation](#ai-assisted-installation) | Delegating setup or updates to an AI agent | CLI or Cloudflare API access with your authorization |
+| [Install with the CLI](#install-with-the-cli) | Deploying from your own terminal | Git, Node.js 22+, npm |
+| [Direct API deployment](#direct-api-deployment) | Deploying prebuilt release assets without building locally | Cloudflare API access and SHA-256 verification |
+
 ## AI-assisted installation
 
 Confirm whether to connect, update or create an instance. Use the CLI with a secure terminal, [direct API deployment](#direct-api-deployment) with Cloudflare API access, or guide the user through local installation. Generate and securely store the connection key when possible; otherwise guide the user through secret entry below. Never request PATs or Cloudflare credentials in chat. Do not expose connection keys in handoff reports.
@@ -56,7 +64,10 @@ Create a private local file named `secrets.deploy.json` using a secure editor:
 }
 ```
 
-Use the actual Worker HTTPS origin without a path and comma-separated allowed owners. All four settings are declared as secret bindings. Keep the file out of version control (ignored by this repository), restrict access to it, and remove it after deployment and verification succeed. Keep the connection key in secure storage for future client registrations. The PAT must remain valid in the Worker's secret binding but does not need to be retained for client registration. Do not put real values in commands or chat. For an existing Worker, update individual values securely in the Cloudflare dashboard. If a PAT may have been exposed, revoke it and replace it. If a connection key may have been exposed, rotate it and reauthorize clients.
+- **Values**: set `MCP_BASE_URL` to the actual Worker HTTPS origin without a path, and `GITHUB_ALLOWED_OWNERS` to a comma-separated list of allowed owners. All four settings are declared as secret bindings.
+- **File handling**: keep `secrets.deploy.json` out of version control (ignored by this repository), restrict access to it, and delete it after deployment and verification succeed. Never put real values in commands or chat.
+- **Credential retention**: keep the connection key in secure storage for future client registrations. The PAT must remain valid in the Worker's secret binding, but you do not need to keep it for client registration.
+- **Updating or rotating**: update individual values securely in the Cloudflare dashboard. If a PAT may have been exposed, revoke and replace it. If a connection key may have been exposed, rotate it and reauthorize clients.
 
 ### Deploy
 
@@ -113,7 +124,12 @@ npx cf auth whoami
 npm run deploy
 ```
 
-Do not provision a replacement KV for an existing instance. If necessary, set its existing namespace ID in the local configuration before deploying. After updating, verify that the OAuth KV and all configured secrets, including the optional API token, are retained. If the CLI removes the optional secret, restore it securely in the dashboard before testing fixed Bearer access. Clients authorized with the former read/write scopes must reconnect and authorize again; the existing connection key and PAT can be reused. After deployment, refresh the MCP tool definitions in the client. If new arguments are still missing, reconnect or re-register the MCP server if necessary; reuse the existing connection key. Verify a download and the workflows you use on a working branch.
+After updating:
+
+- **Preserve KV and secrets**: do not provision a replacement KV for an existing instance. If necessary, set its existing namespace ID in the local configuration before deploying. Verify that the OAuth KV and all configured secrets (including the optional `MCP_API_TOKEN`) are retained; if the CLI removes the optional secret, restore it securely in the dashboard before testing fixed Bearer access.
+- **Reconnect if needed**: clients authorized with the former read/write scopes must reconnect and authorize again using the existing connection key and PAT.
+- **Refresh tool definitions**: refresh MCP tool definitions in your client. If new arguments are still missing, reconnect or re-register the MCP server using the existing connection key.
+- **Verify**: test a download and the workflows you use on an existing working branch.
 
 ## Manual setup and recovery
 
@@ -130,11 +146,10 @@ npm ci
 npx cf build
 ```
 
-For a local build, use `.cloudflare/output/v1/workers/default/worker.config.json` and bundled modules (entry point `.cloudflare/output/v1/workers/default/bundle/oauth.js`), not the unbundled source entry point. The deployment configuration is [cloudflare.config.ts](../cloudflare.config.ts); see the [Cloudflare Build Output documentation](https://developers.cloudflare.com/cf/projects/). Configure an independent OAuth KV, Images, Rate Limit, public URL and the four secrets above. Preserve the existing KV and secrets during updates. If the generated bundle cannot be transferred safely, use the CLI on the user's machine.
-
-For direct script uploads, explicitly enable the Worker's workers.dev route using `POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` with `{"enabled":true}`; `workersDev: true` in the build configuration does not itself activate the route when using the API directly. Ensure the account's workers.dev subdomain already exists.
-
-When updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, include `"keep_bindings": ["secret_text"]` in the multipart upload metadata to retain all existing secrets. Supply the existing OAuth KV namespace ID and required Images and Rate Limit bindings in the upload metadata. Omitting secret retention may remove the secrets. Check the deployed `version` via `/health` and confirm an already authorized MCP client can still download after the update. See the [Worker upload metadata reference](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/).
+- **Bundle output**: for a local build, use `.cloudflare/output/v1/workers/default/worker.config.json` and bundled modules (entry point `.cloudflare/output/v1/workers/default/bundle/oauth.js`), not the unbundled source entry point. The deployment configuration is [cloudflare.config.ts](../cloudflare.config.ts); see the [Cloudflare Build Output documentation](https://developers.cloudflare.com/cf/projects/).
+- **Bindings and secrets**: configure an independent OAuth KV, Images, Rate Limit, public URL and the four secrets above. If the generated bundle cannot be transferred safely, use the CLI on the user's machine.
+- **Enable `workers.dev` route**: for direct script uploads, explicitly call `POST /accounts/{account_id}/workers/scripts/{script_name}/subdomain` with `{"enabled":true}` (`workersDev: true` in the build configuration does not itself activate the route). Ensure the account's workers.dev subdomain already exists.
+- **Preserve secrets on update**: when updating with `PUT /accounts/{account_id}/workers/scripts/{script_name}`, include `"keep_bindings": ["secret_text"]` in the multipart upload metadata and supply the existing OAuth KV namespace ID plus required Images and Rate Limit bindings. Omitting secret retention may remove the secrets. Check the deployed `version` via `/health` and confirm an already authorized MCP client can still download. See the [Worker upload metadata reference](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/).
 
 ## Tools
 
@@ -177,9 +192,15 @@ All save operations accept an optional single-line `commit_message` (up to 500 U
 
 Writes target existing branches and create only by default. For explicitly requested replacements, retrieve the current `blob_sha` (not SHA-256) for the destination path and branch using `download_github_image` with `metadata_only: true` or GitHub metadata and pass it as `expected_blob_sha`. No deletion is needed. Missing files, conflicts and nonregular paths are rejected. Never refresh the SHA and retry automatically.
 
+### Results and errors
+
 Results contain hashes and metadata in MCP text/structuredContent or direct PUT JSON. Optional fields are `width` and `height` (pixels) and `github_url`; saves link to the commit when available, otherwise the destination branch. No transparency field is returned. Private links require GitHub access. Conversion results include original and final sizes and reduction ratio.
 
 Errors include a readable message and JSON details (`code`, optional `http_status` and verified `current_blob_sha`). A SHA hint is not authorization. For `GITHUB_WRITE_UNKNOWN`, verify the destination before retrying. Confirmed saves with unreadable responses return null for unavailable commit/blob SHA. Direct PUT distinguishes conflict (409), size (413), upstream failure (502), identified timeout (504) and input errors (400).
+
+### SVG
+
+SVG supports byte-preserving upload, import and copy, and metadata-only download. Use trusted SVG files: only the opening tag and namespace within the first 8 KiB are checked, not XML integrity or safety. SVG conversion, visual download, preview and dimensions are unsupported.
 
 ## Troubleshooting
 
@@ -216,8 +237,6 @@ After merging the version update, run [Release](https://github.com/1008k/github-
 After the release and `dist` mirror succeed, the Registry job updates the official MCP Registry metadata via GitHub OIDC. Identical versions are skipped; mismatches, unexpected responses, or newer versions stop the job. Publication is verified through the public API. On failure, inspect the Registry state before rerunning the same release workflow; if a rerun skips publication because the exact version already exists, verification does not run automatically, so confirm both the exact version and `latest` in the public Registry.
 
 If it fails, rerun the original workflow run to use the same commit. Published assets and tags are not overwritten. If an incomplete draft has inconsistent assets, inspect and remove only that unpublished draft (keep its tag), then rerun.
-
-SVG supports byte-preserving upload, import and copy, and metadata-only download. Use trusted SVG files: only the opening tag and namespace within the first 8 KiB are checked, not XML integrity or safety. SVG conversion, visual download and dimensions are unsupported.
 
 ## Migrating from v1 to v2
 
