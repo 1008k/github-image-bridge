@@ -114,15 +114,15 @@ Streamable HTTPで接続し、OAuthまたは任意の固定Bearerトークンで
 
 | AIクライアント | カスタムリモートMCP | AIによるデプロイ | Image Bridgeの動作確認 |
 | --- | --- | --- | --- |
-| [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 確認済み | 画像の追加・取得・変換を確認済み（v1.0.0〜） |
-| Muse | 対応 | 確認済み | 画像の追加・取得・変換を確認済み（v1.0.0〜） |
+| [ChatGPT](https://help.openai.com/ja-jp/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | 対応 | 確認済み | 画像の追加・取得・変換を確認済み |
+| Muse | 対応 | 確認済み | 画像の追加・取得・変換を確認済み |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 対応 | 未確認 | URLからの追加・取得・変換を確認済み（直接PUT不可） |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | 対応（利用条件あり） | 未確認 | 一部確認（直接アップロード・画像表示未確認） |
-| [Grok](https://docs.grok.com/grok/connectors) | 対応 | 不可（検証環境にCloudflare操作手段なし） | 画像の追加・取得・変換を確認済み（v1.2.0〜） |
+| [Grok](https://docs.grok.com/grok/connectors) | 対応 | 不可（検証環境にCloudflare操作手段なし） | 画像の追加・取得・変換を確認済み |
 
 利用可否はプラン・地域・アカウント設定などによって異なります。AIによるデプロイにはCLIまたはGitHub・Cloudflareの操作手段と利用者の認可が必要です。表のバージョンは最初に動作を確認したリリースです。[リリースノート](https://github.com/1008k/github-image-bridge/releases)も参照してください。
 
-表にはv1での検証結果も含まれます。ChatGPT・Grok・Gemini・Antigravity Webでのv2の検証結果は[クライアント検証記録（#35）](https://github.com/1008k/github-image-bridge/issues/35)を参照してください。
+[クライアント別の動作確認結果](https://github.com/1008k/github-image-bridge/issues/35)
 
 Claude：公開・非公開リポジトリへの取り込み、取得・表示（約500KB）、変換、SHAによる差し替え、別ブランチへの保存を確認済み。2MB超は未確認。直接PUTの認証発行は成功しましたが、検証環境ではWorkerの名前解決ができませんでした。
 
