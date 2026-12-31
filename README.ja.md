@@ -120,7 +120,7 @@ Streamable HTTPで接続し、OAuthまたは任意の固定Bearerトークンで
 | [Gemini](https://support.google.com/gemini/answer/17209137) | 対応（利用条件あり） | 未確認 | 一部確認（直接アップロード・画像表示未確認） |
 | [Grok](https://docs.grok.com/grok/connectors) | 対応 | 不可（検証環境にCloudflare操作手段なし） | 画像の追加・取得・変換を確認済み |
 
-利用可否はプラン・地域・アカウント設定などによって異なります。AIによるデプロイにはCLIまたはGitHub・Cloudflareの操作手段と利用者の認可が必要です。表のバージョンは最初に動作を確認したリリースです。[リリースノート](https://github.com/1008k/github-image-bridge/releases)も参照してください。
+利用可否はプラン・地域・アカウント設定などによって異なります。AIによるデプロイにはCLIまたはGitHub・Cloudflareの操作手段と利用者の認可が必要です。[リリースノート](https://github.com/1008k/github-image-bridge/releases)も参照してください。
 
 [クライアント別の動作確認結果](https://github.com/1008k/github-image-bridge/issues/35)
 
