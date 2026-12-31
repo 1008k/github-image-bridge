@@ -122,7 +122,7 @@ Connect using Streamable HTTP with OAuth or an optional fixed Bearer token. Clie
 | [Gemini](https://support.google.com/gemini/answer/17209137) | Supported with availability restrictions | Not tested | Partially verified (direct upload and image display not verified) |
 | [Grok](https://docs.grok.com/grok/connectors) | Supported | Unavailable (no Cloudflare access in tested setup) | Upload, download and conversion verified |
 
-Availability depends on plan, region and account settings. AI-assisted deployment requires suitable CLI or GitHub and Cloudflare access, plus user authorization. Versions in the table identify the first verified release; see [release notes](https://github.com/1008k/github-image-bridge/releases).
+Availability depends on plan, region and account settings. AI-assisted deployment requires suitable CLI or GitHub and Cloudflare access, plus user authorization. See [release notes](https://github.com/1008k/github-image-bridge/releases).
 
 [Client verification reports](https://github.com/1008k/github-image-bridge/issues/35)
 
