@@ -4,8 +4,7 @@ English | [日本語](README.ja.md)
 
 <img src="assets/brand/eyecatch.webp" alt="GitHub Image Bridge" width="720">
 
-**AI ⇄ GitHub = 😑**  
-**AI ⇄ Image Bridge ⇄ GitHub = 👌**
+**GitHub MCP for code. GitHub Image Bridge for images.**
 
 GitHub Image Bridge is a lightweight, self-hosted MCP server for transferring and transforming images between AI clients and GitHub. It complements GitHub MCP by handling binary image transfers and server-side optimization on Cloudflare Workers—without passing Base64 through the AI model.
 
@@ -117,15 +116,15 @@ Connect using Streamable HTTP with OAuth or an optional fixed Bearer token. Clie
 
 | AI client | Custom remote MCP | AI-assisted deployment | Image Bridge verification |
 | --- | --- | --- | --- |
-| [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | Supported | Verified | Upload, download and conversion verified (since v1.0.0) |
-| Muse | Supported | Verified | Upload, download and conversion verified (since v1.0.0) |
+| [ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | Supported | Verified | Upload, download and conversion verified |
+| Muse | Supported | Verified | Upload, download and conversion verified |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Supported | Not tested | URL upload, download and conversion verified (direct PUT unavailable) |
 | [Gemini](https://support.google.com/gemini/answer/17209137) | Supported with availability restrictions | Not tested | Partially verified (direct upload and image display not verified) |
-| [Grok](https://docs.grok.com/grok/connectors) | Supported | Unavailable (no Cloudflare access in tested setup) | Upload, download and conversion verified (since v1.2.0) |
+| [Grok](https://docs.grok.com/grok/connectors) | Supported | Unavailable (no Cloudflare access in tested setup) | Upload, download and conversion verified |
 
-Availability depends on plan, region and account settings. AI-assisted deployment requires suitable CLI or GitHub and Cloudflare access, plus user authorization. Versions in the table identify the first verified release; see [release notes](https://github.com/1008k/github-image-bridge/releases).
+Availability depends on plan, region and account settings. AI-assisted deployment requires suitable CLI or GitHub and Cloudflare access, plus user authorization. See [release notes](https://github.com/1008k/github-image-bridge/releases).
 
-The compatibility results above and below were recorded with v1; v2 client verification is pending.
+[Client verification reports](https://github.com/1008k/github-image-bridge/issues/35)
 
 Claude: public/private imports, retrieval and display (~500 KB), transformations, SHA-guarded replacement and cross-branch saves verified. Images over 2 MB untested; PUT authorization succeeded but DNS resolution failed in the tested environment.
 
