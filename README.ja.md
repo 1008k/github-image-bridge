@@ -4,8 +4,7 @@
 
 <img src="assets/brand/eyecatch.webp" alt="GitHub Image Bridge" width="720">
 
-**AI ⇄ GitHub = 😑**  
-**AI ⇄ Image Bridge ⇄ GitHub = 👌**
+**GitHub MCP for code. GitHub Image Bridge for images.**
 
 GitHub Image Bridgeは、AIクライアントとGitHubの間で画像の転送・変換を行う、軽量なセルフホスト型MCPサーバーです。GitHub MCPを補完し、画像バイナリの転送と最適化をCloudflare Workers上で完結させるため、AIモデルにBase64を通しません。
 
@@ -123,7 +122,7 @@ Streamable HTTPで接続し、OAuthまたは任意の固定Bearerトークンで
 
 利用可否はプラン・地域・アカウント設定などによって異なります。AIによるデプロイにはCLIまたはGitHub・Cloudflareの操作手段と利用者の認可が必要です。表のバージョンは最初に動作を確認したリリースです。[リリースノート](https://github.com/1008k/github-image-bridge/releases)も参照してください。
 
-表を含む動作確認結果はv1での実績です。v2のクライアント検証は未実施です。
+表にはv1での検証結果も含まれます。ChatGPT・Grok・Gemini・Antigravity Webでのv2の検証結果は[クライアント検証記録（#35）](https://github.com/1008k/github-image-bridge/issues/35)を参照してください。
 
 Claude：公開・非公開リポジトリへの取り込み、取得・表示（約500KB）、変換、SHAによる差し替え、別ブランチへの保存を確認済み。2MB超は未確認。直接PUTの認証発行は成功しましたが、検証環境ではWorkerの名前解決ができませんでした。
 
