@@ -4,6 +4,9 @@ English | [日本語](README.ja.md)
 
 <img src="assets/brand/eyecatch.webp" alt="GitHub Image Bridge" width="720">
 
+**AI ⇄ GitHub = 😑**  
+**AI ⇄ Image Bridge ⇄ GitHub = 👌**
+
 **GitHub MCP for code. GitHub Image Bridge for images.**
 
 GitHub Image Bridge is a lightweight, self-hosted MCP server for transferring and transforming images between AI clients and GitHub. It complements GitHub MCP by handling binary image transfers and server-side optimization on Cloudflare Workers—without passing Base64 through the AI model.
